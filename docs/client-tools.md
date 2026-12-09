@@ -1,47 +1,26 @@
 # Client tools
 
-Some systems authenticate in the browser, as the user: a Kubernetes cluster
-behind a cloud identity, Azure DevOps or GitHub through the user's own OAuth
-session, anything the frontend already calls with a per-user token. A
-**client tool** lets an assistant use such a system with the user's own
-permissions. A frontend plugin or module contributes the tool through
-`AssistantClientToolBlueprint` (see [Contribute a tool](#contribute-a-tool));
-the browser declares it on every `/chat` request, the backend offers it to
-the model with no `execute`,
-and the browser runs it when the model calls it. The result returns as the
-tool output; the credential never leaves the browser, and client tools are
-never exposed over MCP.
+Some internal systems authenticate directly in the browser under the user's session, such as a Kubernetes cluster behind a cloud identity provider, Azure DevOps, GitHub, or any API your frontend plugins already call with per-user OAuth tokens.
 
-Nothing is configured in the backend. Give an assistant a client tool by adding its
-`<namespace>__<tool>` name to the assistant's tools in the editor, which
-offers every tool registered in the app, one group per namespace; an
-assistant offers the [built-in client tools](tools.md#built-in-client-tools)
-plus only the contributed ones it allows, whatever the browser declares.
-Built-ins never go in an assistant's tools: the editor leaves them out of its
-picker, a save that adds one is refused with an error naming it, and one
-saved earlier is flagged in the editor and logged once as a warning. The
-backend also drops a declaration whose name is not `<namespace>__<tool>`,
-uses the reserved `portal` namespace, collides with a server tool, or
-exceeds 4000 description characters or 8 KB of schema, and offers at most 30
-per request, built-ins included. Client tool results are capped to `toolResultMaxChars`
-like every other tool result.
+A **client tool** lets an assistant interact with those systems using the user's browser credentials without sending tokens to the backend. Any Backstage frontend plugin or app module can register a client tool using `AssistantClientToolBlueprint`:
 
-A client tool that is not read-only, or is destructive, asks the user for
-approval on every call, with no "always allow"; a read-only one asks when its
-name is in [`requireApproval`](approvals.md). A tool
-that needs a credential the user has not granted shows a **Connect** control
-in the conversation; dismissing it returns a `not_authorized` result the
-model explains instead of retrying.
+1. The browser sends the tool's schema with each `/chat` request.
+2. The backend exposes the tool to the model if the assistant is allowed to use it.
+3. When the model invokes the tool, the browser executes it locally and returns the JSON result to the conversation.
+
+User credentials stay strictly in the browser, and client tools are never exposed over MCP.
+
+## Assigning and controlling client tools
+
+No backend configuration is required. Once a client tool is registered in your frontend app, it appears in the admin editor's **Tools** section grouped by its namespace (`<namespace>__<tool>`). Assign it to an assistant just like a Backstage action or MCP tool.
+
+- **Allowlisting:** Regardless of what the browser sends on `/chat`, the backend only offers the [built-in client tools](tools.md#built-in-client-tools) plus contributed tools explicitly listed in the assistant's `allowedTools`. Built-in client tools cannot be added manually to `allowedTools` (they are omitted from the picker, rejected on save, and flagged with a warning if present from an older definition).
+- **Validation and limits:** The backend ignores any client tool declaration that does not match `<namespace>__<tool>`, uses the reserved `portal` namespace, collides with a server-side tool name, exceeds 4,000 description characters, or exceeds 8 KB of JSON Schema. At most 30 client tools (including built-ins) are accepted per request. Tool outputs are capped by `toolResultMaxChars`, matching server tools.
+- **Approvals and sign-in:** Any client tool that is not marked `readOnly: true` (or is marked `destructive: true`) prompts the user for approval on every call, with no **Always allow** option. Read-only client tools only prompt for approval if their name is listed in [`assistants.requireApproval`](approvals.md). If a tool needs an OAuth or custom credential the user has not granted yet, the conversation displays a **Connect** button; dismissing it returns a `not_authorized` error so the model can explain what happened instead of retrying.
 
 ## Contribute a tool
 
-A client tool runs in the user's browser with the user's own credentials, so
-an assistant can use a system the frontend already talks to as the user
-(a Kubernetes cluster, Azure DevOps, GitHub, an internal API behind the
-user's OAuth session). Any plugin or app module contributes one with
-`AssistantClientToolBlueprint`; the assistants plugin sends its declaration
-to the backend on every turn, runs its `execute` when the model calls it, and
-returns the result to the model. The credential never leaves the browser.
+Register a client tool from any frontend plugin or app module using `AssistantClientToolBlueprint`:
 
 ```ts
 import { createFrontendModule } from '@backstage/frontend-plugin-api';
@@ -94,50 +73,19 @@ export const assistantToolsModule = createFrontendModule({
 });
 ```
 
-Add the module to the app's `features`, then give an assistant the tool in
-the editor's Tools section, where it appears in a Browser tools group named
-after its namespace (`azure-devops` here). A tool contributed by its own
-plugin, rather than by a module of the assistants plugin, also names that
-plugin in the group's header. The contract:
+Add `assistantToolsModule` to your app's `features`, then enable `azure-devops__get_recent_builds` for your assistant in the admin editor. Tools appear under a **Browser tools** group named after their namespace (`azure-devops` in this example); if contributed by another plugin rather than a module of `assistants`, the group header also shows that plugin's name.
 
-- `name` is `<namespace>__<tool>`; the namespace keeps a plugin's tools apart
-  from Backstage actions and MCP servers, and groups them in the editor.
-  `portal` is reserved for the plugin's own tools. `description` (at most 4000
-  characters) and `inputSchema` (a JSON Schema object, at most 8 KB) are what
-  the model sees.
-- `attributes.readOnly` and `destructive` mirror Backstage action attributes.
-  A tool that is not read-only, or is destructive, asks the user for approval
-  on every call; there is no "always allow". A read-only tool asks when the
-  backend's `requireApproval` names it.
-- `auth` is optional. `oauth` names a Backstage OAuth API and scopes; `custom`
-  supplies an `acquire({ apis, interactive })` for a plugin that manages its
-  own credentials (for example Kubernetes' auth-provider API). The runtime
-  acquires silently first; when that yields nothing it shows a Connect
-  control and acquires on the click, so no popup is blocked. The credential
-  reaches only `execute`.
-- `execute(input, { apis, credential, signal })` returns a JSON-serializable
-  result. `apis` is the app's API holder, so a tool can call any frontend API
-  (`catalogApiRef`, a plugin's own API) rather than fetch directly. A thrown
-  error, a timeout (`timeoutMs`, default 30 s, at
-  most 120 s), a declined approval, or a
-  dismissed Connect each become an `{ _error: true, code, message }` result
-  the model explains.
-- `render` is optional for a tool with `execute` (the call otherwise shows
-  its input and output) and required for a tool without one, whose card
-  supplies the result with `addResult`; that is how `render_form` works.
-- `isAvailable({ apis })` hides a tool that cannot work in this app.
+### Blueprint contract
 
-Keep results small and explicit: return the fields the model needs, never a
-raw object dump, and never a secret. Everything a tool returns is untrusted
-input to the model, which reads it between untrusted-content markers (see
-[Security](security.md)).
+- **`name`, `description`, and `inputSchema`:** `name` must use the `<namespace>__<tool>` format to keep tools distinct from Backstage actions and MCP servers (`portal` is reserved for built-in tools). `description` (up to 4,000 characters) and `inputSchema` (a JSON Schema object up to 8 KB) are sent directly to the model.
+- **`attributes`:** `readOnly` and `destructive` follow Backstage action conventions. Non-read-only or destructive tools always prompt for confirmation on every call (without **Always allow**). Read-only tools only prompt when listed in `assistants.requireApproval`.
+- **`auth` (optional):** Use `kind: 'oauth'` with a Backstage OAuth `apiRef` and `scopes`, or `kind: 'custom'` with an `acquire({ apis, interactive })` callback for plugins that manage their own tokens (such as Kubernetes auth providers). The runtime tries silent acquisition first; if that fails, it renders a **Connect** button and runs interactive acquisition inside the click handler so browsers do not block the popup. Acquired credentials are only passed to `execute`.
+- **`execute(input, { apis, credential, signal })`:** Returns a JSON-serializable result. Use `apis` to call any Backstage frontend API (such as `catalogApiRef` or your plugin's own API) rather than calling `fetch` directly. Thrown errors, timeouts (`timeoutMs`, default 30 seconds, max 120 seconds), declined approvals, and dismissed **Connect** prompts are automatically converted into `{ _error: true, code, message }` objects so the model can report the issue cleanly.
+- **`render` (optional with `execute`, required without it):** Customizes how the tool call renders in the chat. If omitted on a tool with `execute`, the default collapsible input/output card is used. For interactive UI-only tools without `execute` (like `render_form`), the `render` component provides the result via `addResult`.
+- **`isAvailable({ apis })` (optional):** Return `false` to hide the tool when the host app does not have the APIs or configuration it needs.
 
-With a model whose provider runs its own tool loop (an agent SDK or CLI a
-backend module adds; see
-[Model providers](providers.md#add-a-provider-type-from-a-backend-module)),
-the turn can't pause for the browser, so it holds the call open instead: a
-tool's `execute` runs at once and its result returns to the same turn, and a
-card tool such as `render_form` returns its `addResult`. A tool that would
-ask first (one that writes, or one that needs Connect) is declined on such a
-model, and the model is told why. Approval cards for the backend's gated tools
-work as usual.
+### Best practices and provider-managed loops
+
+Return small, focused objects containing only the fields the model needs rather than raw API dumps, and never include tokens or secrets in tool output. All client tool results are wrapped in untrusted-content markers before being sent back to the model (see [Security](security.md)).
+
+When using a custom backend provider module that runs its own tool loop (see [Add a provider type from a backend module](providers.md#add-a-provider-type-from-a-backend-module)), the backend holds the call open while the browser executes it: read-only tools with `execute` run immediately and return their results to the active turn, and UI card tools such as `render_form` return via `addResult`. Client tools that require user interaction first (writes or a **Connect** sign-in) are declined on provider-managed loops with a message explaining why to the model, while backend-gated tool approvals continue to work normally.

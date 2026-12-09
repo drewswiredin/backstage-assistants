@@ -1,72 +1,50 @@
 # Security
 
-Prompts and access policies never reach the chat surface; only the
-`assistant.manage` routes return them.
-`providers.*.apiKey` and every value under `mcp.servers.*.env` and
-`mcp.servers.*.headers` are secret: redacted in logs, API responses, and the
-DevTools config view. The browser receives only a projection over
-`GET /status`: titles, descriptions, the model pool and defaults, the resolved
-tool list (name and description), the approval floor's tool names, and `ui`.
+## Secret handling and visibility
 
-What leaves the cluster: per turn the backend sends the configured model
-provider the platform instructions and the assistant's system prompt, the full conversation history
-(including attachments as base64 and prior tool results), and the results of
-tools called in that turn: catalog entities, TechDocs pages, MCP results.
-Auto-title makes one extra model call on a conversation's first turn. The
-caller's identity (user entity ref, groups, credentials) is not sent to the
-provider. MCP servers receive only the tool arguments the model produces
-and the user's answers to their own questions (elicitation), under the server's configured static credential or, for a per-user server, the
-user's own token. A server that runs its own OAuth also gets, through its
-authorization server, the sign-in requests, code exchanges, and refreshes.
+- Assistant system prompts and access policies are never sent to the chat UI; they are only returned by `assistant.manage` endpoints.
+- `providers.*.apiKey`, `mcp.servers.*.env`, `mcp.servers.*.headers`, and `mcp.oauth.encryptionKey` are marked as secrets in the config schema so Backstage redacts them from logs, API responses, and the DevTools config viewer.
+- The browser only receives a sanitized summary from `GET /status`: assistant titles and descriptions, available models and defaults, resolved tool names and descriptions, approval-gated tool names, and UI options.
 
-What is stored: the tables in the plugin database: `assistants`
-(`definition_json`, including the prompt and access policy), `assistants_meta`
-(the seed-once marker), `threads`, `messages`, `stream_chunks`, which
-holds a running reply's stream for 60 seconds after the turn completes, and
-`mcp_tool_cache`, each per-user MCP server's tool list. A per-user MCP token
-from a Backstage sign-in is never stored: it travels in the
-`x-assistants-credentials` request header and lives only in that user's open
-connection. For a server that runs its own OAuth the backend does store
-tokens: `mcp_oauth_tokens` holds each connected user's access and refresh
-token, AES-256-GCM encrypted with `mcp.oauth.encryptionKey`, until they
-disconnect or the server refuses a refresh; `mcp_oauth_clients` the client the
-backend registered (its secret encrypted); and `mcp_oauth_state` a sign-in in
-progress (its PKCE verifier encrypted), deleted when the callback consumes it
-or after ten minutes. `mcp_elicitations` holds an MCP server's open question; the
-user's answer is in it only until the replica running the call picks it up,
-after which the row keeps just the action until it expires. Every message (user text,
-attachments, assistant output, and tool results truncated at
-`toolResultMaxChars`, default 30000) persists in `messages.content_json` until
-the user deletes the conversation, which is a hard delete; nothing is retained
-after that. Deleting an assistant leaves its users' conversations in `threads`
-and `messages`; they no longer appear in the UI. Provider API keys and MCP secrets live only in config.
+## Data sent to external services
 
-Untrusted content and prompt injection: everything a tool returns (TechDocs
-pages, catalog entity fields, MCP results, client tool results) is untrusted input to the model,
-and a page an assistant reads can carry instructions the model may follow.
-The model reads every tool result between a pair of markers that name the tool
-and say the content is data, not instructions; each call's markers carry an id
-the content can't know, so a result can't close its own wrapper. The markers
-exist only in the prompt: the conversation shows and stores the result as the
-tool returned it. A form's answers are the user's own words and are not
-marked; a server that marks its own results sets
-`mcp.servers.<id>.untrustedResults: false`. Markers lower the odds that a
-model follows injected text; they don't enforce anything. The
-approval gate (`requireApproval` and `mcp.servers.<id>.requireApproval`) is
-the enforced checkpoint: a listed tool never runs without an explicit Allow in
-the conversation, whatever the model was told. The gate defaults to empty, so
-list every write-capable action (`register-entity`, `unregister-entity`,
-`execute-template`, and any MCP tool that mutates) there. Backstage permissions
-still apply to each approved Backstage action, since it runs as the calling
-user. An approved MCP tool runs with its server's configured credential, so
-Backstage permissions do not limit it; on a per-user server it runs with the
-user's own token, so the remote system limits it to what the user may do, and
-`argumentRules` hold whatever the model was told. A client tool runs in the user's browser
-with the user's own credential for that system, so it can do only what the
-user can; one that writes always asks first.
+On each chat turn, the backend sends the following data to your configured model provider:
 
-The browser declares client tools on each `/chat` request and the backend
-offers the built-in client tools plus only the contributed ones in the
-assistant's allowlist, so a user cannot attach
-tools an admin did not assign. A forged declaration could only make the model
-call code in that user's own browser with that user's own credentials.
+- Platform instructions and the assistant's system prompt
+- The conversation history (including base64-encoded attachments and previous tool results)
+- Outputs from tools invoked during the turn (catalog entities, TechDocs pages, MCP results, and client tool outputs)
+
+When a conversation receives its first reply, the backend also makes one additional model call to generate a thread title. The signed-in user's Backstage identity (entity ref, groups, and credentials) is never sent to the model provider unless a tool explicitly returns it (such as `who-am-i`).
+
+External MCP servers receive only the tool arguments produced by the model and, when elicitation is used, the user's answers to that server's questions. Calls are authenticated with either the server's static credential or the calling user's own token. For servers that run their own OAuth (`provider: oauth`), the backend also communicates with their authorization server for sign-in, token exchange, and refresh requests.
+
+## Data stored in the plugin database
+
+The plugin stores operational data in its own database tables:
+
+- **`assistants` and `assistants_meta`:** Assistant definitions (including prompts and access policies) and the initial seed marker.
+- **`threads` and `messages`:** Conversation metadata and full message history (user messages, attachments, assistant replies, and tool results truncated to `toolResultMaxChars`, default `30000`). Deleting a conversation performs a hard delete of its thread and messages. Deleting an assistant hides its threads from the UI without deleting historical rows from `threads` and `messages`.
+- **`stream_chunks`:** Temporary streaming buffer for active turns, deleted 60 seconds after each turn completes.
+- **`mcp_tool_cache`:** Cached tool listings for per-user MCP servers.
+- **`mcp_oauth_tokens`, `mcp_oauth_clients`, and `mcp_oauth_state`:** Used only for MCP servers configured with `provider: oauth`. Access and refresh tokens, registered client secrets, and in-progress PKCE verifiers are encrypted with AES-256-GCM using `mcp.oauth.encryptionKey`. OAuth state rows are deleted on callback or after 10 minutes; user tokens are removed when a user disconnects or when a refresh is permanently rejected.
+- **`mcp_elicitations`:** Tracks open MCP elicitation prompts. User responses are cleared as soon as the replica handling the tool call reads them, leaving only the final action status until expiration.
+
+Per-user tokens sourced from Backstage sign-in providers (non-OAuth `userCredentials`) are never written to the database. They are passed in the `x-assistants-credentials` request header and held in memory only for that user's pooled connection. Provider API keys and static MCP credentials live only in Backstage config.
+
+## Untrusted content and prompt injection
+
+Everything returned by a tool (TechDocs pages, catalog fields, MCP responses, and client tool outputs) is treated as untrusted input that could contain prompt injection attempts.
+
+### Untrusted-content markers
+
+Before sending tool results to the model, the backend wraps each result in markers identifying the tool and instructing the model to treat the block as data rather than instructions. Each call's markers include a unique nonce so malicious text inside a tool result cannot prematurely close the wrapper. Markers are applied only in the prompt sent to the model; stored and displayed tool outputs remain unchanged.
+
+User submissions from `render_form` are not wrapped, and you can set `mcp.servers.<id>.untrustedResults: false` if an MCP server already wraps its own outputs.
+
+### Enforced execution controls
+
+Prompt markers reduce the risk of prompt injection, but they are not a hard security boundary. Actual enforcement relies on three mechanisms:
+
+1. **Tool approval gate:** Any tool listed in `assistants.requireApproval` or `mcp.servers.<id>.requireApproval` will not run until the user clicks **Allow** in the chat, regardless of model instructions. Because `requireApproval` defaults to empty, make sure you list every write-capable action (`register-entity`, `unregister-entity`, `execute-template`, and any mutating MCP tool).
+2. **Per-user permissions and argument rules:** Approved Backstage actions always execute as the calling user, so Backstage's own permission checks still apply. Shared MCP servers run with a static credential (and are not scoped by Backstage user permissions), whereas per-user MCP servers run with the user's own token so the remote system enforces their access. For strict invariants, `argumentRules` validate arguments on the backend before approval and before execution.
+3. **Client tool sandboxing and allowlisting:** Contributed client tools execute in the browser using the user's own credentials, so they can only perform actions the user is authorized to take, and non-read-only or destructive client tools always prompt for confirmation. Although the browser declares available client tools on each `/chat` request, the backend only exposes built-in client tools and contributed tools explicitly assigned to the assistant in the admin editor. A tampered browser request cannot invoke tools an admin has not allowed, and could only trigger code running in that user's own browser under their own session.

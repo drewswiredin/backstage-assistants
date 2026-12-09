@@ -1,21 +1,18 @@
-# Example assistant operating instructions
+# Example system prompts
 
-System prompts to copy into an assistant and tailor.
+Starter system prompts you can copy into an assistant and customize for your organization:
 
-- `general-assistant.md`: a read-only technical and architectural
-  assistant over the catalog and TechDocs (asking before a vague search, a
-  search strategy, citations, and diagram guidance).
-- `devops-assistant.md`: adds catalog-change and scaffolder tools with a
-  confirm-before-acting policy, for terse operator use.
+- **`general-assistant.md`:** A read-only engineering assistant for exploring the software catalog and TechDocs, covering clarifying questions, search strategy, citations, and diagrams.
+- **`devops-assistant.md`:** Adds catalog management and scaffolder tools with a confirm-before-acting policy suited for concise operator workflows.
 
-## Use them
+## How to use
 
-Prompts live on the assistant definition in the plugin database, not in
-`app-config.yaml`. After install the files are at
-`node_modules/@drewswiredin/backstage-plugin-assistants-backend/examples/prompts/`.
-Open one, then sign in as a user with `assistant.manage`, open the admin editor
-(the gear in the chat sidebar), and paste it into the assistant's prompt field.
-Edit it there to make the assistant your own.
+System prompts are stored with each assistant definition in the plugin database rather than in `app-config.yaml`. After installing the backend package, these files are available at `node_modules/@drewswiredin/backstage-plugin-assistants-backend/examples/prompts/`.
 
-Neither covers rendering, formatting, or the form and file tools: the backend
-sends those as platform instructions before every prompt.
+To apply one:
+
+1. Sign in as a user with the `assistant.manage` permission.
+2. Open the admin editor from the gear icon in the chat sidebar.
+3. Paste the file contents into the assistant's **System prompt** field and tailor it to your team.
+
+These prompts do not need to cover Markdown/Mermaid formatting rules or built-in UI tools (`render_form`, `download_file`), because the backend automatically prepends shared platform instructions before every assistant's prompt.

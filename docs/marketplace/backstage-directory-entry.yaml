@@ -1,6 +1,6 @@
 # backstage/backstage: microsite/data/plugins/assistants.yaml
 title: AI Assistants
-description: AI assistants for your developer portal. Answers come from your catalog and docs; Backstage actions run as the user. Create and manage assistants in-app.
+description: In-portal AI chat assistants for Backstage. Search your catalog and TechDocs, run Backstage actions and MCP tools with the signed-in user's permissions, and manage assistants in the UI.
 author: Andrew Holder
 authorUrl: https://github.com/drewswiredin
 category: Development

@@ -2,42 +2,32 @@
 
 ## Requirements
 
-- Backstage 1.56 or later, on the new frontend system
-  (`@backstage/frontend-defaults` `createApp`) and the new backend system
-  (`@backstage/backend-defaults`). The plugin does not mount in a legacy
-  `packages/app` built on `@backstage/app-defaults`.
-- Node 22.12 or later.
-- React 18 and `react-router-dom` ^6.30.2 in the app (peer dependencies).
-- A plugin database: SQLite, Postgres, or MySQL.
-- A model provider and API key: OpenAI, Anthropic, Azure OpenAI / AI Foundry,
-  or any OpenAI-compatible endpoint such as [OpenRouter](https://openrouter.ai);
-  or a provider type a backend module adds.
-- Recommended: `@backstage/plugin-signals` in the app and
-  `@backstage/plugin-signals-backend` in the backend. The frontend uses Signals
-  for live status when the app has them and polls when it does not.
+- **Backstage 1.56 or later** using the new frontend system (`createApp` from `@backstage/frontend-defaults`) and the new backend system (`@backstage/backend-defaults`). Legacy apps built on `@backstage/app-defaults` are not supported.
+- **Node 22.12 or later.**
+- **React 18** and **`react-router-dom` ^6.30.2** in your frontend app (peer dependencies).
+- **Database:** SQLite, Postgres, or MySQL for the backend plugin.
+- **Model provider:** An API key for OpenAI, Anthropic, Azure OpenAI / AI Foundry, an OpenAI-compatible endpoint such as [OpenRouter](https://openrouter.ai), or a custom provider registered by a backend module.
+- **Signals (recommended):** `@backstage/plugin-signals` in the frontend and `@backstage/plugin-signals-backend` in the backend. When installed, the UI receives live working and unread updates over Signals; otherwise, it falls back to polling.
 
 ## Install
 
-From your Backstage repo root:
+From the root of your Backstage repository:
 
 ```bash
-# in the app package
+# Frontend plugin
 yarn --cwd packages/app add @drewswiredin/backstage-plugin-assistants
 
-# in the backend package
+# Backend plugin
 yarn --cwd packages/backend add @drewswiredin/backstage-plugin-assistants-backend
 ```
 
-The `-common` package is pulled in transitively. On release day, pin the
-version (`yarn add @drewswiredin/backstage-plugin-assistants@<version>`);
-Yarn's package-age gate otherwise resolves to the previous release for three
-days.
+`@drewswiredin/backstage-plugin-assistants-common` is installed automatically as a transitive dependency.
+
+> **Note on newly published releases:** If you are installing a version published within the last three days, pin the exact version (for example, `yarn add @drewswiredin/backstage-plugin-assistants@<version>`). Yarn's default `npmMinimalAgeGate` otherwise resolves to the previous release.
 
 ## Add the frontend plugin
 
-Add the plugin to your app's features. Its "Assistants" nav item is registered
-automatically; no extra nav code is needed. (`/alpha` is Backstage's export
-convention for new-frontend-system plugins, not a stability marker.)
+Add the plugin to the `features` array in your app. It automatically registers an **Assistants** sidebar item, so no manual navigation setup is required. (The `/alpha` subpath is Backstage's standard export path for new-frontend-system plugins, not an indication of alpha stability.)
 
 ```ts
 // packages/app/src/App.tsx
@@ -52,14 +42,11 @@ export default createApp({
 });
 ```
 
-The page mounts at `/assistants` and opens on the assistant last used there;
-`?assistant=<id>` opens it on a given assistant, and `/assistants/threads/<id>` opens one conversation. In an app
-with `app.packages: all`, the plugin is discovered without the `features`
-entry.
+If your app has `app.packages: all` enabled in configuration, Backstage discovers the plugin automatically without an explicit `features` entry.
 
-For live working and unread status, add Signals to the app (and
-`@backstage/plugin-signals-backend` to the backend); without it the page polls
-every 10 seconds:
+The chat page mounts at `/assistants` and reopens the last assistant you used. You can also deep-link to a specific assistant with `/assistants?assistant=<id>` or to a single conversation with `/assistants/threads/<id>`.
+
+To enable real-time working and unread indicators instead of 10-second polling, add Signals to your frontend (along with `@backstage/plugin-signals-backend` in your backend):
 
 ```ts
 import signalsPlugin from '@backstage/plugin-signals/alpha';
@@ -69,32 +56,29 @@ export default createApp({
 });
 ```
 
-The side panel and the homepage composer are separate, opt-in modules; see
-[Chat page, panel, and homepage](frontend.md).
+The collapsible side panel and homepage composer are optional modules; see [Chat page, panel, and homepage](frontend.md) to enable them.
 
 ## Add the backend plugin
+
+Register the backend plugin in your backend entry point:
 
 ```ts
 // packages/backend/src/index.ts
 backend.add(import('@drewswiredin/backstage-plugin-assistants-backend'));
 ```
 
-The backend refuses to start until `assistants.defaultModel` and at least one
-provider with one model are configured; the exact messages are under
-[Startup errors](reference.md#startup-errors).
+The backend validates its configuration on startup and will fail to start until `assistants.defaultModel` and at least one provider with one model are configured. See [Startup errors](reference.md#startup-errors) for the full list of validation messages.
 
 ## Configure
 
-All plugin options live under `assistants` in `app-config.yaml`. It holds the
-platform surface only: providers, MCP servers, and the approval gate. A
-minimal working example, using OpenRouter and the built-in catalog/TechDocs
-read tools, plus the `backend.actions.pluginSources` entry that exposes those
-tools to assistants:
+Platform-level settings (model providers, MCP servers, and tool approval rules) live under `assistants` in `app-config.yaml`.
+
+Here is a minimal configuration using OpenRouter and the built-in catalog and TechDocs read tools. Notice that `assistants` must also be listed in `backend.actions.pluginSources` so Backstage's actions service exposes those tools to assistants:
 
 ```yaml
 assistants:
   defaultModel: openrouter:anthropic/claude-sonnet-5
-  builtinActions: true # registers the built-in catalog/TechDocs read tools
+  builtinActions: true # registers the built-in catalog and TechDocs read tools
   providers:
     openrouter:
       type: openai-compatible
@@ -107,50 +91,36 @@ assistants:
 backend:
   actions:
     pluginSources:
-      - assistants # plus catalog, scaffolder, etc. for their actions
+      - assistants # add catalog, scaffolder, etc. to expose their actions too
 ```
 
-Without `assistants` in `backend.actions.pluginSources`, an assistant's tools
-resolve to an empty list.
+If `assistants` is omitted from `backend.actions.pluginSources`, assistants will not have access to the built-in tools.
 
-Set the key in the backend's environment (never commit it):
+Export the API key in your backend environment rather than committing it to config:
 
 ```bash
 export OPENROUTER_API_KEY=sk-or-...
 ```
 
-Tables are created by migrations at startup; there is nothing to run. On a
-healthy start the log shows `AI Assistants backend plugin initialized` with
-the model count, the default model id, the `builtinActions` flag, and the
-assistant count.
+Database migrations run automatically on startup. When the plugin starts cleanly, you should see an `AI Assistants backend plugin initialized` log entry containing the configured model count, `defaultModel`, `builtinActions` flag, and assistant count.
 
 ## First run
 
-The first start seeds one assistant, open to every signed-in user, with the
-three built-in read tools, and makes it the default. Open `/assistants` and
-talk to it, or press `Ctrl+/` on any page if the panel is installed.
+On first startup, the backend seeds one default assistant that is available to every signed-in user and configured with the three built-in read tools. Visit `/assistants` to start chatting, or press `Ctrl+/` (`⌘/` on macOS) from any page if you have installed the side panel module.
 
-Assistants (title, description, prompt, access, tools, models) are created,
-edited, and deleted in the editor, never in `app-config.yaml`. Users with the
-`assistant.manage` permission see a gear in the chat sidebar that opens it.
+### Managing assistants in the UI
 
-Exactly one assistant is the default: the one every signed-in user gets and
-the panel opens first. "Make default" in the editor designates it and opens
-its access to any signed-in user; it cannot be deleted or restricted until
-another is made the default. A deployment upgraded from a version without the
-designation gets its oldest assistant already open to everyone as the default,
-or a `no default assistant` warning in the log until an admin designates one.
+Individual assistants (their title, description, system prompt, access rules, tools, and allowed models) are stored in the plugin database and managed in the UI rather than in `app-config.yaml`. Users with the `assistant.manage` permission see a gear icon in the chat sidebar that opens the admin editor.
 
-Under create-app's default allow-all permission policy every signed-in user
-holds both `assistant.use` and `assistant.manage`; see
-[Permissions](permissions.md) to gate either.
+Exactly one assistant is designated as the **default assistant**. Every signed-in user has access to it, and the side panel opens it by default. Clicking **Make default** in the editor assigns that role and opens the assistant to all signed-in users. The default assistant cannot be deleted or access-restricted until another assistant is designated as the default.
+
+If you upgrade from an older version that did not have a default assistant, the backend automatically promotes the oldest assistant that is already open to all users. If none exists, it logs a `no default assistant` warning until an admin picks one in the editor.
+
+With Backstage's default `create-app` allow-all permission policy, every signed-in user has both `assistant.use` and `assistant.manage`. See [Permissions](permissions.md) to restrict access.
 
 ## Next steps
 
-- [Model providers](providers.md): OpenAI, Anthropic, Azure, and
-  OpenAI-compatible endpoints, and per-model options.
-- [Actions and tools](tools.md): the Backstage actions an assistant can call,
-  and a recommended starter setup.
-- [MCP servers](mcp.md): tools outside Backstage, under a shared credential or
-  as each user.
-- [Approvals](approvals.md): require an Allow before a tool runs.
+- [Model providers](providers.md): Configure OpenAI, Anthropic, Azure OpenAI, OpenAI-compatible endpoints, and per-model options.
+- [Actions and tools](tools.md): Expose Backstage actions to assistants and review a recommended starter setup.
+- [MCP servers](mcp.md): Connect external MCP servers with shared credentials, per-user Backstage tokens, or OAuth.
+- [Approvals](approvals.md): Require explicit user confirmation before sensitive tools execute.

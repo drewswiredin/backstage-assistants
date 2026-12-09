@@ -22,6 +22,7 @@ the frontend README shows the still and links it to the attachment.
 | `explain-system.png` | frontend README and `docs/index.md`: still of `explain-system.mp4`, the panel's answer with an architecture diagram                                          |
 | `create-project.png` | `docs/index.md`: still of `create-project.mp4`, a scaffolder form with the owner picker open                                                                 |
 | `home-composer.png`  | `docs/frontend.md`: the homepage composer's four looks, from `ui-tour.mp4`                                                                                   |
+| `ui-tour.png`        | `docs/index.md`: still of `ui-tour.mp4`, showing the chat page and in-app assistant editor                                                                   |
 
 | Video (`docs/media/`) | Attachment id                          | Shows                                                                                                              |
 | --------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |

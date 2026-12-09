@@ -1,43 +1,27 @@
 # @drewswiredin/backstage-plugin-assistants-backend-module-semantic-search
 
-Knowledge index for AI Assistants for Backstage. It copies everything your
-Backstage search indexes (TechDocs, the catalog, and any other source a
-collator brings in, such as Confluence or a wiki), embeds it into the
-assistants plugin's Postgres database, and gives assistants a
-`search-knowledge` tool that finds it by meaning, by near spelling, and by
-exact words:
+Semantic search module for [AI Assistants for Backstage](https://github.com/drewswiredin/backstage-assistants).
 
-- "how do I fix errored-out messages" finds _Dead-letter handling › Replaying
-  dead-lettered messages_.
-- "Pilon deployment" finds the _Pylon Gateway › Deployment runbook_.
-- "dlq-replay" finds the page that names the job.
+Mirrors documents collected by Backstage search (TechDocs, the software catalog, and any other collator such as Confluence or Jira), embeds them in the assistants plugin's Postgres database, and exposes a `search-knowledge` action for hybrid semantic, fuzzy, and keyword search:
 
-It reads no source itself. Each time a search collator finishes a run, the
-module copies that run's documents, so the index follows your search schedule
-and a rate-limited source such as Confluence is read once, by search.
+- `"how do I fix errored-out messages"` matches _Dead-letter handling › Replaying dead-lettered messages_.
+- `"Pilon deployment"` matches _Pylon Gateway › Deployment runbook_.
+- `"dlq-replay"` matches the page naming the job.
 
-Catalog and TechDocs results are filtered to entities the user can read in the
-catalog. Results from other sources are visible to every assistant user, as
-they are in Backstage search.
+The module captures documents directly from your existing Backstage search runs instead of polling external sources separately, keeping indexing in sync with your search schedule and avoiding redundant API calls. Catalog and TechDocs results respect each user's catalog read permissions; other sources are visible to all assistant users, matching Backstage search.
 
-Adds to the backend plugin
-[`@drewswiredin/backstage-plugin-assistants-backend`](https://www.npmjs.com/package/@drewswiredin/backstage-plugin-assistants-backend).
+Extends [`@drewswiredin/backstage-plugin-assistants-backend`](https://www.npmjs.com/package/@drewswiredin/backstage-plugin-assistants-backend).
 
 ## Requirements
 
-- The assistants backend plugin, with its database on Postgres 13 or later.
-- Backstage search (`@backstage/plugin-search-backend`) in the same backend,
-  with the collators for the sources you want: any search engine works.
-- The `vector` ([pgvector](https://github.com/pgvector/pgvector)) and
-  `pg_trgm` extensions in the assistants plugin's database.
-- An embedding model from an `openai`, `azure`, or `openai-compatible`
-  provider in `assistants.providers`: for example OpenAI
-  `text-embedding-3-small`, an Azure embedding deployment, or Ollama
-  `nomic-embed-text`.
+- `@drewswiredin/backstage-plugin-assistants-backend` backed by **Postgres 13 or later**.
+- `@backstage/plugin-search-backend` in the same backend with the collators you want to index (any search engine works).
+- The `vector` ([pgvector](https://github.com/pgvector/pgvector)) and `pg_trgm` extensions enabled in the assistants plugin's database.
+- An embedding model from an `openai`, `azure`, or `openai-compatible` provider in `assistants.providers` (such as OpenAI `text-embedding-3-small`, an Azure deployment, or Ollama `nomic-embed-text`).
 
 ## Install
 
-```sh
+```bash
 yarn --cwd packages/backend add @drewswiredin/backstage-plugin-assistants-backend-module-semantic-search
 ```
 
@@ -52,20 +36,12 @@ backend.add(
 );
 ```
 
-The one `backend.add` installs two modules: the index and `search-knowledge`
-under the `assistants` plugin, and a document decorator under the `search`
-plugin that copies what each search run collected. To add them separately,
-import `assistantsModuleSemanticSearch` and `searchModuleAssistantsKnowledge`
-by name. Without the search plugin the module logs a warning at startup and
-the index stays empty.
+This default export registers both the `assistants` module (the index and `search-knowledge` action) and the `search` document decorator. To register them separately, import `assistantsModuleSemanticSearch` and `searchModuleAssistantsKnowledge` by name. Without `@backstage/plugin-search-backend`, the module logs a startup warning and the index stays empty.
 
 ## Documentation
 
-[Semantic search](https://drewswiredin.github.io/backstage-assistants/semantic-search/)
-covers the rest: enabling the Postgres extensions, configuration and ranking
-by source, giving an assistant the tool, how the index works, custom ranking,
-and the configuration reference.
+See the [Semantic search guide](https://drewswiredin.github.io/backstage-assistants/semantic-search/) for Postgres extension setup, configuration, per-source ranking weights, custom rankers, and the full config reference.
 
 ## License
 
-Apache-2.0.
+Apache-2.0

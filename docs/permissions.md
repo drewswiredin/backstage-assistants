@@ -1,38 +1,32 @@
 # Grant assistant.use and assistant.manage
 
-The plugin defines two Backstage permissions in
-`@drewswiredin/backstage-plugin-assistants-common` (exported as
-`assistantUsePermission`, `assistantManagePermission`, and the
-`assistantsPermissions` array):
+The plugin defines two Backstage permissions in `@drewswiredin/backstage-plugin-assistants-common` (exported as `assistantUsePermission`, `assistantManagePermission`, and the `assistantsPermissions` array):
 
-| Permission                  | `name`             | `action` | Gates                                                                                 |
+| Permission                  | `name`             | `action` | Controls                                                                              |
 | --------------------------- | ------------------ | -------- | ------------------------------------------------------------------------------------- |
-| `assistantUsePermission`    | `assistant.use`    | `read`   | the user-facing routes (`GET /status`, `POST /chat`, `/threads`) and the chat surface |
-| `assistantManagePermission` | `assistant.manage` | `update` | `/manage/*` + `/capabilities` and the admin editor (the gear)                         |
+| `assistantUsePermission`    | `assistant.use`    | `read`   | User-facing routes (`GET /status`, `POST /chat`, `/threads`) and the chat UI surfaces |
+| `assistantManagePermission` | `assistant.manage` | `update` | Admin routes (`/manage/*`, `/capabilities`) and the in-app assistant editor           |
 
-Both are enforced server-side (403 when denied) and gated client-side with
-`usePermission`. They are registered with `coreServices.permissionsRegistry`,
-so they are published on
-`GET /api/assistants/.well-known/backstage/permissions/metadata` and show up in
-permission UIs that discover permissions through that endpoint (the RBAC role
-editor, for one). Which assistants an `assistant.use` holder then sees is the
-per-assistant access policy stored on each definition, orthogonal to these
-permissions. A group in that policy covers its own members and the members of
-every group beneath it in the catalog (`childOf`, which a group's
-`spec.parent` produces), the way the RBAC plugin resolves group roles; the
-backend reads the hierarchy from the catalog and reuses it for a minute.
+Both permissions are enforced on the backend (returning `403 Forbidden` when denied) and checked in the frontend with `usePermission`. Because they are registered with `coreServices.permissionsRegistry`, they are automatically published at `GET /api/assistants/.well-known/backstage/permissions/metadata` and discovered by permission management UIs such as the RBAC role editor.
 
-Default-allow, like every plugin: a create-app backend ships
-`permission.enabled: true` with
-`@backstage/plugin-permission-backend-module-allow-all-policy`, under which
-every signed-in user holds both permissions; with `permission.enabled` unset or
-`false` Backstage skips policy evaluation, with the same effect. Gating takes
-effect once permissions are enabled and a policy like one of the two below is
-installed.
+## Permissions vs. per-assistant access policies
 
-To gate with your own
-[`PermissionPolicy`](https://backstage.io/docs/permissions/writing-a-policy),
-authorize the two permissions for the right users (here, by group membership):
+These two permissions control whether a user can access the plugin and its admin editor at all. Which specific assistants an `assistant.use` user can see is controlled separately by the access policy stored on each assistant definition.
+
+When an assistant's access policy grants access to a catalog group, it automatically includes both direct members of that group and members of any descendant groups in the catalog hierarchy (`childOf` relations derived from `spec.parent`), matching how the RBAC plugin resolves group roles. The backend reads group ancestry from the catalog and caches it for 1 minute.
+
+## Default behavior
+
+Like other Backstage plugins, permissions default to allow-all in a standard `create-app` setup:
+
+- `create-app` enables `permission.enabled: true` alongside `@backstage/plugin-permission-backend-module-allow-all-policy`, granting every signed-in user both `assistant.use` and `assistant.manage`.
+- If `permission.enabled` is unset or `false`, Backstage skips permission evaluation with the same effect.
+
+To restrict access, make sure `permission.enabled: true` is set and configure either a custom `PermissionPolicy` or the RBAC plugin as shown below.
+
+## Option 1: Custom PermissionPolicy
+
+Implement a [`PermissionPolicy`](https://backstage.io/docs/permissions/writing-a-policy) that checks group membership via the caller's `ownershipEntityRefs`:
 
 ```ts
 // packages/backend/src/permissionPolicy.ts
@@ -62,7 +56,7 @@ class AssistantsPolicy implements PermissionPolicy {
       const allowed = name === 'assistant.manage' ? isAdmin : isUser || isAdmin;
       return { result: allowed ? AuthorizeResult.ALLOW : AuthorizeResult.DENY };
     }
-    // Leave every other plugin's permissions to your wider policy.
+    // Defer all other plugin permissions to your main policy.
     return { result: AuthorizeResult.ALLOW };
   }
 }
@@ -81,8 +75,7 @@ export default createBackendModule({
 });
 ```
 
-Then wire it into the backend and drop the allow-all module (the policy
-extension point accepts exactly one policy):
+Register your policy module in `packages/backend/src/index.ts` and remove the allow-all policy module (only one permission policy can be registered at a time):
 
 ```ts
 // packages/backend/src/index.ts
@@ -91,15 +84,11 @@ backend.add(import('@backstage/plugin-permission-backend'));
 backend.add(import('./permissionPolicy'));
 ```
 
-Grant `assistant.use` to anyone who may chat, and `assistant.manage` to admins
-who may run the editor. Group membership comes from the caller's
-`ownershipEntityRefs`, resolved by your auth provider from the catalog, so the
-groups referenced above must exist and the users be members.
+Grant `assistant.use` to users who should be able to chat, and `assistant.manage` to admins who should manage assistants in the UI. Because `ownershipEntityRefs` are resolved from the catalog by your auth provider, the groups referenced in your policy must exist in the catalog with the appropriate members.
 
-With
-[`@backstage-community/plugin-rbac-backend`](https://github.com/backstage/community-plugins/tree/main/workspaces/rbac)
-in place of a hand-written policy, list the plugin so its permissions are
-discoverable, then bind them to roles from the RBAC UI or a policy file:
+## Option 2: RBAC plugin
+
+If you use [`@backstage-community/plugin-rbac-backend`](https://github.com/backstage/community-plugins/tree/main/workspaces/rbac) instead of a custom policy, add `assistants` to `pluginsWithPermission` so the RBAC plugin discovers its permissions:
 
 ```yaml
 # app-config.yaml
@@ -108,6 +97,8 @@ permission:
   rbac:
     pluginsWithPermission: [assistants]
 ```
+
+Then assign `assistant.use` and `assistant.manage` to roles through the RBAC UI or in your CSV policy file:
 
 ```csv
 # rbac-policy.csv

@@ -1,45 +1,31 @@
 # Semantic search
 
-Knowledge index for AI Assistants for Backstage. It copies everything your
-Backstage search indexes (TechDocs, the catalog, and any other source a
-collator brings in, such as Confluence or a wiki), embeds it into the
-assistants plugin's Postgres database, and gives assistants a
-`search-knowledge` tool that finds it by meaning, by near spelling, and by
-exact words:
+The semantic search module (`@drewswiredin/backstage-plugin-assistants-backend-module-semantic-search`) builds a hybrid knowledge index for AI Assistants for Backstage. It mirrors every document collected by Backstage search (including TechDocs, the software catalog, and any other search collator such as Confluence or Jira), embeds it into the assistants plugin's Postgres database, and exposes a `search-knowledge` tool that searches by meaning, approximate spelling, and exact keywords:
 
-- "how do I fix errored-out messages" finds _Dead-letter handling › Replaying
-  dead-lettered messages_.
-- "Pilon deployment" finds the _Pylon Gateway › Deployment runbook_.
-- "dlq-replay" finds the page that names the job.
+- `"how do I fix errored-out messages"` matches _Dead-letter handling › Replaying dead-lettered messages_.
+- `"Pilon deployment"` matches _Pylon Gateway › Deployment runbook_.
+- `"dlq-replay"` matches the page that mentions the job name.
 
-It reads no source itself. Each time a search collator finishes a run, the
-module copies that run's documents, so the index follows your search schedule
-and a rate-limited source such as Confluence is read once, by search.
+Because the module taps into your existing Backstage search runs instead of polling external sources directly, it stays in sync with your collator schedules and avoids making extra API calls to rate-limited systems like Confluence.
 
-Catalog and TechDocs results are filtered to entities the user can read in the
-catalog. Results from other sources are visible to every assistant user, as
-they are in Backstage search.
-
-Package: `@drewswiredin/backstage-plugin-assistants-backend-module-semantic-search`,
-a module for the assistants backend plugin.
+Catalog and TechDocs results are filtered to entities the calling user is allowed to read in the catalog. Results from other sources are visible to all assistant users, matching Backstage search behavior.
 
 ## Requirements
 
-- The assistants backend plugin, with its database on Postgres 13 or later.
-- Backstage search (`@backstage/plugin-search-backend`) in the same backend,
-  with the collators for the sources you want: any search engine works.
-- The `vector` ([pgvector](https://github.com/pgvector/pgvector)) and
-  `pg_trgm` extensions in the assistants plugin's database.
-- An embedding model from an `openai`, `azure`, or `openai-compatible`
-  provider in `assistants.providers`: for example OpenAI
-  `text-embedding-3-small`, an Azure embedding deployment, or Ollama
-  `nomic-embed-text`.
+- The assistants backend plugin backed by **Postgres 13 or later**.
+- **`@backstage/plugin-search-backend`** running in the same backend with the collators you want to index (any search engine backend works).
+- The **`vector`** ([pgvector](https://github.com/pgvector/pgvector)) and **`pg_trgm`** Postgres extensions enabled in the assistants plugin's database.
+- An **embedding model** configured under an `openai`, `azure`, or `openai-compatible` provider in `assistants.providers` (for example, OpenAI `text-embedding-3-small`, an Azure embedding deployment, or Ollama `nomic-embed-text`).
 
 ## Install
 
-```sh
+Add the package to your backend:
+
+```bash
 yarn --cwd packages/backend add @drewswiredin/backstage-plugin-assistants-backend-module-semantic-search
 ```
+
+Register it alongside the assistants and search backend plugins:
 
 ```ts
 // packages/backend/src/index.ts
@@ -52,38 +38,29 @@ backend.add(
 );
 ```
 
-The one `backend.add` installs two modules: the index and `search-knowledge`
-under the `assistants` plugin, and a document decorator under the `search`
-plugin that copies what each search run collected. To add them separately,
-import `assistantsModuleSemanticSearch` and `searchModuleAssistantsKnowledge`
-by name. Without the search plugin the module logs a warning at startup and
-the index stays empty.
+That single `backend.add` registers two modules together: the knowledge index and `search-knowledge` action for the `assistants` plugin, and a document decorator for the `search` plugin that captures each collator run. If you prefer to register them individually, import `assistantsModuleSemanticSearch` and `searchModuleAssistantsKnowledge` by name. If `@backstage/plugin-search-backend` is not installed, the module logs a startup warning and the index stays empty.
 
 ## Enable the extensions
 
-The module enables both extensions itself when its database role may. `pg_trgm`
-is a trusted extension, so the role that owns the database can enable it.
-`vector` needs a database admin. Ask one to run this in the assistants plugin's
-database (`backstage_plugin_assistants` by default):
+At startup, the module attempts to enable both Postgres extensions automatically if its database user has permission. `pg_trgm` is a trusted extension and can usually be enabled by the database owner, whereas `vector` typically requires a database administrator. Have an admin run the following SQL in the assistants plugin's database (`backstage_plugin_assistants` by default):
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 ```
 
-| Postgres                               | What the admin does                                                                 |
-| -------------------------------------- | ----------------------------------------------------------------------------------- |
-| AWS RDS / Aurora                       | Run the SQL as the master user.                                                     |
-| Google Cloud SQL / AlloyDB             | Run the SQL as a `cloudsqlsuperuser` user.                                          |
-| Azure Database for PostgreSQL Flexible | Add `VECTOR` and `PG_TRGM` to the `azure.extensions` server parameter, then run it. |
-| Self-hosted                            | Install pgvector (e.g. `postgresql-16-pgvector`), then run the SQL as a superuser.  |
+| Postgres host                          | Admin steps                                                                                  |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| AWS RDS / Aurora                       | Run the SQL as the master user.                                                              |
+| Google Cloud SQL / AlloyDB             | Run the SQL as a `cloudsqlsuperuser` user.                                                   |
+| Azure Database for PostgreSQL Flexible | Add `VECTOR` and `PG_TRGM` to the `azure.extensions` server parameter, then run the SQL.     |
+| Self-hosted                            | Install the pgvector package (for example, `postgresql-16-pgvector`), then run as superuser. |
 
-The module checks the extensions at startup. If either is missing it logs an
-error with the `CREATE EXTENSION` statement for each and stays off; the
-assistants keep their other tools. Restart the backend once the admin has
-enabled them.
+If either extension is missing on startup, the module logs an error containing the exact `CREATE EXTENSION` statements and disables itself without affecting your assistants' other tools. Restart the backend once the extensions are enabled.
 
 ## Configure
+
+Set `assistants.semanticSearch.embeddingModel` to a model from one of your configured providers:
 
 ```yaml
 assistants:
@@ -97,14 +74,11 @@ assistants:
     embeddingModel: openai:text-embedding-3-small
 ```
 
-On Azure OpenAI, deploy an embedding model and name the deployment:
-`embeddingModel: azure:<embedding-deployment>`.
+For Azure OpenAI, deploy an embedding model and reference its deployment name (`embeddingModel: azure:<embedding-deployment>`).
 
 ### Rank by source
 
-Every source shares one index, so a large one (thousands of tickets that all
-mention the same system) can crowd out the one runbook section that answers
-the question. Name the search document types to weigh them:
+Because all search sources share one index, high-volume sources (such as thousands of support tickets mentioning the same service) can crowd out a single runbook page. Use `types` to adjust ranking weights, caps, and opt-in behavior per Backstage search document type:
 
 ```yaml
 assistants:
@@ -121,52 +95,36 @@ assistants:
         description: ticket history, decisions and status
 ```
 
-The keys are the type names Backstage search uses: `software-catalog`,
-`techdocs`, or a collator's own type. Types left out are copied and ranked
-with weight 1. Set `default: false` to make a source opt-in: the model then
-searches it only when it passes `types: ['jira']`, and the tool description
-says so. Set `enabled: false` to stop copying a source; its chunks are
-deleted on its next search run.
+Keys match the document type names used by Backstage search (`software-catalog`, `techdocs`, or custom collator types):
 
-The index fills as search runs: each document type arrives when its collator
-next runs, on the schedule you gave that collator. A source's first run embeds
-all of it; later runs embed only new and changed sections and delete removed
-ones. Changing `embeddingModel` empties the index, and each type refills on its
-next search run.
+- Any document type not listed under `types` is still indexed with a default weight of `1`.
+- Set `default: false` to make a source opt-in. The model will only search it when explicitly passing `types: ['jira']`, and the `search-knowledge` tool description informs the model of that option.
+- Set `enabled: false` to stop indexing a source and delete its existing chunks on the next search run.
 
-A type added to `types` takes its name, weight, and metadata on its next run,
-keeping the embeddings it already has; 0.2.0 indexes upgrade the same way. To
-run a collator now rather than wait for its schedule, trigger its search task
-with a user or service token:
+### Indexing schedule and manual triggers
+
+Each document type populates automatically the next time its search collator runs. The initial run embeds all documents; subsequent runs only embed new or modified chunks and delete removed ones. Changing `embeddingModel` clears the index so each source re-embeds on its next collator run.
+
+Adding a new entry to `types` applies its name, weight, and metadata on the next run while keeping existing embeddings intact (0.2.0 indexes upgrade the same way).
+
+To trigger a collator immediately instead of waiting for its schedule, call the Backstage search scheduler endpoint with a user or service token:
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" \
   https://backstage.example.com/api/search/.backstage/scheduler/v1/tasks/search_index_jira/trigger
 ```
 
-The task id is `search_index_<type>`, lowercased, with the type's first
-hyphen turned into an underscore (`search_index_software_catalog`); the backend logs `Knowledge index
-refreshed` with the type and counts when the copy finishes.
+The task ID format is `search_index_<type>` in lowercase, with the first hyphen in the type replaced by an underscore (for example, `search_index_software_catalog`). When indexing finishes, the backend logs `Knowledge index refreshed` with the document type and chunk counts.
 
 ## Give an assistant the tool
 
-Add `search-knowledge` to the assistant's tools in the assistant editor. It
-pairs with `read-techdocs` (from `builtinActions: true`), which opens the full
-page behind a TechDocs result; other results carry a link. Until the first
-search run is copied, the tool
-answers with an error that points the model at keyword search: Backstage's
-`query` action when the assistant has it, otherwise `search-techdocs` and
-`search-catalog`.
+Assign `search-knowledge` to an assistant in the admin editor. It works well alongside `read-techdocs` (enabled via `builtinActions: true`), which lets the assistant read the full page for a TechDocs hit; non-TechDocs results include their source link.
 
-The tool's description carries the search strategy, so agents that see only
-tool descriptions (some MCP clients drop server instructions) still follow it:
-`search-knowledge` first, keyword search when the results don't clearly answer
-or the question is a bare name or acronym, and nothing reported missing until
-both come back empty. The built-in `search-catalog` and `search-techdocs`
-descriptions say the same.
+Before the first collator run completes, `search-knowledge` returns an error instructing the model to fall back to keyword search (`query` if assigned, or `search-techdocs` and `search-catalog`).
 
-The action registers under the `assistants` plugin, so `assistants` must be in
-`backend.actions.pluginSources`, as it already is for the built-in tools:
+The `search-knowledge` tool description includes guidance on search strategy so even MCP clients that drop system instructions follow it: start with `search-knowledge`, fall back to keyword search for exact identifiers or unclear results, and do not report information as missing until both return empty. The built-in `search-catalog` and `search-techdocs` descriptions carry matching guidance.
+
+Because `search-knowledge` is registered under the `assistants` plugin, `assistants` must be listed in `backend.actions.pluginSources`:
 
 ```yaml
 backend:
@@ -177,68 +135,36 @@ backend:
 
 ## How it works
 
-**Indexing.** A search decorator sits on every document type's pipeline. It
-passes each document on to the search engine unchanged and keeps it; when the
-collator finishes, it hands the run's documents to the index. A failed run
-hands over nothing, and a run with no documents changes nothing. Runs are
-copied one at a time, in the backend that ran the collator.
+### Indexing
 
-Each document becomes one or more chunks of up to ~1600 characters, titled
-with its heading path (`Site › Page › Section` for TechDocs) and embedded with
-that title. The facts collators attach (entity ref, type, owner, lifecycle)
-join the text, so a catalog entity with no description is still found. A
-document gated by a catalog entity (its `authorization.resourceRef`) keeps that
-entity for the permission check; a document gated by any other kind of
-resource is skipped, since the index can only check entity read permission.
+The module attaches a document decorator to Backstage search pipelines. It passes every document through to your search engine unmodified while buffering the run's documents; once the collator finishes successfully, those documents are written to the knowledge index on the backend instance that ran the collator. Failed or empty runs leave the existing index unchanged, and runs are processed one at a time.
 
-Search never tells a decorator which document type it is decorating, so the
-module adds a pass-through decorator to each type named in `types`. Search
-builds a run's pipeline in one pass, so that decorator names the run's type.
-A named type's run is stored under its name; a run of any other type joins
-the stored collection that already holds most of its locations. Chunks the
-run no longer has are deleted. A collection no search run has refreshed in
-30 days (a source removed from search, or an unnamed one whose locations all
-changed at once) is dropped. Each row stores the embedding, a generated
-full-text vector, a trigram index over its text, its type, and the short
-fields its collator attached. The table is a rebuildable copy, not migrated
-data.
+Each document is split into chunks of up to roughly 1,600 characters, titled with its heading path (for example, `Site › Page › Section` for TechDocs) and embedded together with that title. Structured metadata attached by collators (such as entity ref, type, owner, and lifecycle) is included in the chunk text so catalog entities without descriptions remain searchable. Documents protected by a catalog entity (`authorization.resourceRef`) retain that entity ref for permission filtering; documents protected by non-catalog resource types are skipped because the index only checks catalog entity read permissions.
 
-**Retrieval.** `search-knowledge` takes the question, up to three alternative
-phrasings (it uses the first three distinct ones and ignores the rest), and optionally the `types` to search (otherwise every type that is
-on by default, plus unnamed sources). It builds one semantic list per
-phrasing, a keyword list, a rare-word list, and a fuzzy list, each keeping
-its best 30 chunks of every type, so a large source cannot fill a list on its
-own:
+Because Backstage search does not tell a generic decorator which document type it is decorating, the module registers a pass-through decorator for each type configured under `types` to tag runs accurately. Unlisted types are matched to the existing stored collection that shares most of their document locations. Removed chunks are deleted after each run, and collections not refreshed for 30 days are automatically pruned.
 
-| List      | Matches                                       | Postgres                                                    |
-| --------- | --------------------------------------------- | ----------------------------------------------------------- |
-| Semantic  | Meaning, per phrasing                         | pgvector cosine distance (HNSW index up to 2000 dimensions) |
-| Keyword   | Any query word, ranked by match density       | `tsvector` / `websearch_to_tsquery`                         |
-| Rare word | Query words found in three chunks or fewer    | `tsvector` / `websearch_to_tsquery`                         |
-| Fuzzy     | Near spellings of words absent from the index | `pg_trgm` word similarity                                   |
+Each indexed row stores the embedding vector, a generated full-text search vector (`tsvector`), a trigram index (`pg_trgm`), the document type, and short metadata fields from the collator. The tables act as a rebuildable cache rather than primary application state.
 
-Query words include adjacent pairs written as one word, so "tally up" also
-matches "TallyUp". Reciprocal rank fusion merges the lists with one vote per
-method: the semantic lists share one vote, so extra phrasings broaden recall
-without outvoting an exact match. Each chunk's fused score is multiplied by
-its type's weight. The rare-word list keeps a name or acronym mentioned once
-in a paragraph about something else from being outranked by sections that
-are only near the question in meaning. The top candidates' entities are
-fetched from the catalog as the user; results for entities the user cannot
-read are dropped, results with no entity are kept, and repeated text is shown
-once. The ranker then picks the results: by default best first, with at most
-`maxResults` of a capped type while other types can fill the slots.
+### Retrieval
 
-Each result carries its title, location, type, excerpt, the entity ref for
-catalog and TechDocs results, and `metadata`: the short fields its collator
-attached (strings and comma-joined string lists up to 200 characters,
-numbers, booleans; at most 16), such as a
-ticket's status or a page's last update.
+`search-knowledge` accepts the user's question, up to three alternative phrasings (extra phrasings beyond three unique ones are ignored), and an optional `types` filter (defaulting to all default-enabled types plus unnamed sources). For each query, it builds four candidate lists, keeping the top 30 chunks per document type in each list so no single large source dominates:
+
+| List      | What it matches                                    | Postgres mechanism                                          |
+| --------- | -------------------------------------------------- | ----------------------------------------------------------- |
+| Semantic  | Conceptual similarity, once per query phrasing     | pgvector cosine distance (HNSW index up to 2000 dimensions) |
+| Keyword   | Any query term, ranked by match density            | `tsvector` / `websearch_to_tsquery`                         |
+| Rare word | Query terms appearing in three chunks or fewer     | `tsvector` / `websearch_to_tsquery`                         |
+| Fuzzy     | Approximate spellings for words missing from index | `pg_trgm` word similarity                                   |
+
+Adjacent query words are also combined into single tokens so queries like `"tally up"` match `"TallyUp"`. Reciprocal rank fusion combines the lists with one vote per retrieval method (all semantic phrasings share one vote so extra phrasings improve recall without overpowering exact matches), and each fused score is multiplied by its source type's configured weight. The rare-word list ensures specific names or acronyms mentioned only once are not buried under loosely related conceptual matches.
+
+Next, the module checks catalog read permissions for the top candidates as the calling user, removing unauthorized entities and deduplicating identical text. The ranker then selects the final results, honoring any per-type `maxResults` cap while allowing other sources to fill remaining slots.
+
+Each returned result includes `title`, `location`, `type`, `excerpt`, the catalog entity ref (for catalog and TechDocs hits), and `metadata` (up to 16 short collator fields such as strings or comma-joined string arrays up to 200 characters, numbers, and booleans, like a ticket's status or last-updated timestamp).
 
 ## Custom ranking
 
-A backend module can replace the ranker, for example to favour recently
-updated tickets:
+You can replace the default ranker from a backend module using `knowledgeRankingExtensionPoint`, for example to boost recently updated tickets:
 
 ```ts
 import { createBackendModule } from '@backstage/backend-plugin-api';
@@ -269,23 +195,18 @@ export default createBackendModule({
 });
 ```
 
-The ranker receives the query, its phrasings, the types searched, and up to
-60 candidates the caller may read. Each candidate has its fused score after
-weights, its rank in each retrieval list, its type, entity ref, and metadata.
-It runs after the permission check, so it cannot surface what the caller
-cannot read; results it returns that were not candidates are dropped.
+Your ranker receives the query, alternative phrasings, searched types, and up to 60 permission-checked candidates (each with its weighted fused score, rank in every retrieval list, type, entity ref, and metadata). Because ranking runs after permission filtering, a custom ranker cannot expose restricted entities, and any returned item not present in the original candidate list is dropped.
 
 ## Reference
 
-| Key                                                  | Default    | Meaning                                                                                      |
-| ---------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
-| `assistants.semanticSearch.embeddingModel`           | (required) | `<providerId>:<model>` from `assistants.providers`.                                          |
-| `assistants.semanticSearch.maxResults`               | `8`        | Results per answer unless the model asks for a number (up to 20, or up to this when higher). |
-| `assistants.semanticSearch.types.<type>.weight`      | `1`        | Multiplies the type's fused score; `0` never returns it.                                     |
-| `assistants.semanticSearch.types.<type>.default`     | `true`     | Searched when the model names no types; `false` makes the type opt-in.                       |
-| `assistants.semanticSearch.types.<type>.maxResults`  |            | At most this many of the type's results while other types can fill the slots.                |
-| `assistants.semanticSearch.types.<type>.enabled`     | `true`     | `false` stops copying the type and deletes its chunks on its next run.                       |
-| `assistants.semanticSearch.types.<type>.description` |            | What the source holds, shown to the model in the tool description.                           |
+| Key                                                  | Default    | Description                                                                                                  |
+| ---------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------ |
+| `assistants.semanticSearch.embeddingModel`           | (required) | Model ID (`<providerId>:<model>`) from `assistants.providers`.                                               |
+| `assistants.semanticSearch.maxResults`               | `8`        | Default result count per search unless the model requests another count (up to 20, or this value if higher). |
+| `assistants.semanticSearch.types.<type>.weight`      | `1`        | Multiplier applied to the type's fused score. Set to `0` to prevent results from being returned.             |
+| `assistants.semanticSearch.types.<type>.default`     | `true`     | Included when the model does not pass `types`. Set to `false` to make the source opt-in.                     |
+| `assistants.semanticSearch.types.<type>.maxResults`  |            | Maximum results returned for this type while other types can fill remaining slots.                           |
+| `assistants.semanticSearch.types.<type>.enabled`     | `true`     | Set to `false` to stop indexing this type and delete its chunks on the next search run.                      |
+| `assistants.semanticSearch.types.<type>.description` |            | Short summary of what the source contains, surfaced to the model in the tool description.                    |
 
-The index refreshes when search does; set each collator's schedule in its own
-config.
+Refresh timing is controlled by each Backstage search collator's own schedule configuration.

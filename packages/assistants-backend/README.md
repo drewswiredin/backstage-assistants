@@ -1,26 +1,19 @@
 # @drewswiredin/backstage-plugin-assistants-backend
 
-The backend plugin of
-[AI Assistants for Backstage](https://github.com/drewswiredin/backstage-assistants).
-It streams replies, runs Backstage actions as tools with the calling user's
-credentials, and calls MCP server tools under a configured credential or the
-user's own token. Assistant definitions live in the plugin database and are
-edited in-app; `app-config.yaml` holds providers, MCP servers, the approval
-gate, and runtime limits.
+Backend plugin for [AI Assistants for Backstage](https://github.com/drewswiredin/backstage-assistants).
 
-Pairs with the frontend plugin,
-[`@drewswiredin/backstage-plugin-assistants`](https://www.npmjs.com/package/@drewswiredin/backstage-plugin-assistants).
+Streams chat responses, invokes Backstage actions with the calling user's permissions, and connects to external MCP servers using shared credentials, per-user Backstage tokens, or OAuth. Assistant definitions are stored in the plugin database and edited in the UI, while `app-config.yaml` holds model providers, MCP servers, approval rules, and runtime limits.
 
-**Docs: [drewswiredin.github.io/backstage-assistants](https://drewswiredin.github.io/backstage-assistants/)**
+Pairs with [`@drewswiredin/backstage-plugin-assistants`](https://www.npmjs.com/package/@drewswiredin/backstage-plugin-assistants).
+
+**Documentation:** [drewswiredin.github.io/backstage-assistants](https://drewswiredin.github.io/backstage-assistants/)
 
 ## Requirements
 
-- Backstage 1.56 or later on the new backend system
-  (`@backstage/backend-defaults`).
+- Backstage 1.56 or later using the new backend system (`@backstage/backend-defaults`).
 - Node 22.12 or later.
-- A plugin database: SQLite, Postgres, or MySQL.
-- Recommended: `@backstage/plugin-signals-backend`, so working and unread
-  status reaches the browser as Signals rather than by polling.
+- SQLite, Postgres, or MySQL for the plugin database.
+- Recommended: `@backstage/plugin-signals-backend` for real-time working and unread status updates instead of polling.
 
 ## Install
 
@@ -38,7 +31,7 @@ backend.add(import('@drewswiredin/backstage-plugin-assistants-backend'));
 ```yaml
 assistants:
   defaultModel: openrouter:anthropic/claude-sonnet-5
-  builtinActions: true # the built-in catalog/TechDocs read tools
+  builtinActions: true # registers the built-in catalog and TechDocs read tools
   providers:
     openrouter:
       type: openai-compatible
@@ -51,32 +44,23 @@ assistants:
 backend:
   actions:
     pluginSources:
-      - assistants # plus catalog, scaffolder, etc. for their actions
+      - assistants # add catalog, scaffolder, etc. to expose their actions too
 ```
 
-The backend refuses to start until `assistants.defaultModel` and at least one
-provider with one model are configured. The first start seeds one assistant,
-open to every signed-in user; open `/assistants` and talk to it.
+The backend requires `assistants.defaultModel` and at least one configured provider and model to start. On first startup, it seeds one default assistant accessible to every signed-in user at `/assistants`.
 
 ## Documentation
 
 - [Getting started](https://drewswiredin.github.io/backstage-assistants/getting-started/)
-- [Model providers](https://drewswiredin.github.io/backstage-assistants/providers/):
-  OpenAI, Anthropic, Azure, OpenAI-compatible, and provider types from a
-  backend module
-- [Actions and tools](https://drewswiredin.github.io/backstage-assistants/tools/):
-  Backstage actions, the built-in tools, and a recommended starter setup
-- [MCP servers](https://drewswiredin.github.io/backstage-assistants/mcp/):
-  shared credentials, per-user sign-in, and servers that run their own OAuth
-- [Approvals](https://drewswiredin.github.io/backstage-assistants/approvals/)
-  and [permissions](https://drewswiredin.github.io/backstage-assistants/permissions/)
-- [Run in production](https://drewswiredin.github.io/backstage-assistants/production/):
-  replicas, upgrades, logs, and troubleshooting
+- [Model providers](https://drewswiredin.github.io/backstage-assistants/providers/): OpenAI, Anthropic, Azure OpenAI, OpenAI-compatible endpoints, and custom provider modules.
+- [Actions and tools](https://drewswiredin.github.io/backstage-assistants/tools/): Backstage actions, built-in tools, and a recommended starter setup.
+- [MCP servers](https://drewswiredin.github.io/backstage-assistants/mcp/): Shared credentials, per-user auth, OAuth, and elicitation.
+- [Approvals](https://drewswiredin.github.io/backstage-assistants/approvals/) and [Permissions](https://drewswiredin.github.io/backstage-assistants/permissions/)
+- [Run in production](https://drewswiredin.github.io/backstage-assistants/production/): Multi-replica deployments, upgrades, logs, and troubleshooting.
 - [Security](https://drewswiredin.github.io/backstage-assistants/security/)
-- [Reference](https://drewswiredin.github.io/backstage-assistants/reference/):
-  configuration keys, startup errors, and HTTP routes
+- [Reference](https://drewswiredin.github.io/backstage-assistants/reference/): Configuration keys, startup errors, and HTTP routes.
 
-Example system prompts ship with this package, in `examples/prompts/`.
+Example system prompts are included in `examples/prompts/`.
 
 ## License
 

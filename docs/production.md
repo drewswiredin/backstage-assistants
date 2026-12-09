@@ -2,91 +2,66 @@
 
 ## Replicas
 
-The plugin runs on several backend replicas with no session affinity. Running
-turns and their streams are recorded in the database, so the working
-indicator, the Stop button, and reopening a conversation mid-reply behave the
-same on every replica. A reopened conversation replays the reply so far,
-including reasoning and tool calls, and follows it about half a second behind
-live. Stream rows are deleted 60 seconds after a turn completes.
+The backend plugin supports multiple replicas without session affinity. In-progress turns and their output streams are written to the plugin database, so working indicators, the **Stop** button, and resuming an active conversation work consistently regardless of which replica handles each request. Reopening an active conversation replays the output generated so far (including reasoning and tool calls) and tails new chunks roughly half a second behind live output. Stream buffer rows are cleaned up 60 seconds after a turn finishes.
 
-Assistant definitions are cached per replica: updated immediately on the
-replica that edited them and within 60 seconds on the others. The MCP
-connection pool is per process, with its own maintenance task on each replica.
-
-Signals reach only clients connected to the replica that emitted them unless
-your events service is configured for cross-instance delivery; see the
-Backstage signals documentation. While a turn runs the browser also polls its
-status every 5 seconds, so indicators clear without that delivery.
+- **Assistant definitions:** Cached in memory per replica. Changes saved in the admin editor take effect immediately on the replica that handled the save and within 60 seconds on other replicas.
+- **MCP connections:** Managed per process, with each replica running its own background maintenance task.
+- **Signals:** By default, Backstage Signals only reach browsers connected to the replica that emitted the event unless your events service is configured for cross-instance delivery (see the Backstage Signals documentation). While a turn is running, the frontend also polls conversation status every 5 seconds so indicators clear even without cross-instance Signals.
 
 ## Upgrading and backups
 
-Migrations are forward-only and run at startup. Upgrade the backend before or
-with the database; a backend older than the database's newest migration fails
-at startup with knex's "migration directory is corrupt". Back up the durable
-tables together before upgrading: `assistants`, `assistants_meta`, `threads`,
-`messages`, and, with MCP servers, `mcp_tool_cache`, `mcp_oauth_tokens`, and
-`mcp_oauth_clients`. `stream_chunks`, `mcp_oauth_state`, and
-`mcp_elicitations` hold only in-flight state and need no backup.
+Database migrations are forward-only and execute automatically on startup. Always upgrade the backend before or alongside schema changes; running an older backend version against a newer schema fails at startup with Knex's `"migration directory is corrupt"` error.
+
+Before upgrading, back up the durable tables together:
+
+- `assistants`
+- `assistants_meta`
+- `threads`
+- `messages`
+- If using MCP servers: `mcp_tool_cache`, `mcp_oauth_tokens`, and `mcp_oauth_clients`
+
+The `stream_chunks`, `mcp_oauth_state`, and `mcp_elicitations` tables only store short-lived in-flight state and do not need to be backed up.
 
 ## Logs
 
-- Healthy start: `AI Assistants backend plugin initialized`, with `models`,
-  `defaultModel`, `builtinActions`, and `assistants` counts. Before it, on an
-  upgrade from a version without the designation, `default assistant
-designated: the oldest assistant open to every signed-in user`, or the
-  warning `no default assistant` when none is open to everyone; designate one
-  in the editor.
-- At info, per designation: `default assistant designated` with the id and
-  the acting admin.
-- Per turn, at info: `chat turn started`, then `chat turn finished` or
-  `chat turn aborted (stop)`; a failure logs `chat turn errored` at error with
-  the provider's message and, for a provider error, the response body.
-- Warnings to expect: `Assistant action '<name>' is not available; skipping`
-  (an `allowedTools` entry the actions service does not expose),
-  `MCP server '<id>' tool listing failed: ...` (the last-known tool list stays
-  in place), `requireApproval lists tool(s) not available to assistant '<id>':
-...` (a gated tool the assistant has that did not resolve this turn),
-  `MCP server '<id>' not connected; '<tool>' skipped this turn`,
-  `client tool '<name>' dropped: <reason>` (a browser declaration the backend
-  will not offer: not in the allowlist, a bad name, a server-tool collision,
-  or over a size limit), and `auto-title failed` (the conversation keeps its
-  current title).
-- At info, per turn with a gate: `Approval gate active for assistant '<id>'`.
-- At info, per approval decision on any gated tool (a Backstage action logs
-  `server: backstage`), per gated MCP call's outcome, and per argument-rule
-  rejection:
-  `assistants.tool.audit` with `user`, `assistantId`, `threadId`, `server`,
-  `tool`, `decision`, and `target`.
-- `MCP server '<id>' asked for input: refused (<reason>)` when a question
-  can't be shown (no call to tie it to, a URL request, a browser without
-  forms, or more than 3 in one call) and the server gets an error back.
-- `MCP server '<id>' does not list tool(s) named in its config: ...` (any
-  server: a `requireApproval`, `argumentRules`, or `approvalPreview` key, or a
-  preview's `base.tool`, that matches no tool; a typo there leaves a write
-  unguarded).
-- Servers that run their own OAuth: `MCP server '<id>' connected` and
-  `... disconnected` (with `user`), `MCP server '<id>' sign-in failed for <user>: ...`,
-  `MCP server '<id>' token refresh failed for <user>: ...`, and
-  `MCP server '<id>' sign-in expired; the user must connect again`. No token,
-  code, or verifier is logged.
-- Per-user servers: `MCP server '<id>' connect failed for <user>: ...` (the
-  user's token was rejected or the server is down; the model is told), and
-  at startup
-  `MCP server '<id>' is per-user over stdio`.
-- A provider failure reaches the conversation as `The assistant couldn't finish
-this turn: <reason>` and logs `chat stream error surfaced to client`.
+Key log messages emitted by the backend plugin:
+
+- **Startup:**
+  - `AI Assistants backend plugin initialized` (info): Includes counts for configured models, `defaultModel`, `builtinActions`, and assistants.
+  - `default assistant designated: the oldest assistant open to every signed-in user` (info) or `no default assistant` (warn): Logged when upgrading from a version without a default assistant designation. If warned, designate a default assistant in the admin editor.
+  - `MCP server '<id>' is per-user over stdio` (warn): Noted on startup when a `stdio` MCP server is configured with `userCredentials`.
+- **Admin changes:**
+  - `default assistant designated` (info): Logs the assistant ID and the admin who made the change.
+- **Chat turns:**
+  - `chat turn started`, `chat turn finished`, and `chat turn aborted (stop)` (info): Track turn lifecycle.
+  - `chat turn errored` (error): Includes the provider error message and response body when available.
+  - `chat stream error surfaced to client` (error): Logged when a provider failure is rendered in the conversation as `The assistant couldn't finish this turn: <reason>`.
+  - `auto-title failed` (warn): Logged if automatic thread naming fails; the conversation keeps its current title.
+- **Tools and approvals:**
+  - `Approval gate active for assistant '<id>'` (info): Logged on turns that have at least one approval-gated tool.
+  - `assistants.tool.audit` (info): Emitted for every approval decision (Backstage actions log `server: backstage`), gated MCP tool outcome, argument-rule rejection, and MCP elicitation. Includes `user`, `assistantId`, `threadId`, `server`, `tool`, `decision`, and identifying `target` fields.
+  - `Assistant action '<name>' is not available; skipping` (warn): An `allowedTools` entry is not exposed by Backstage's actions service.
+  - `requireApproval lists tool(s) not available to assistant '<id>': ...` (warn): A gated tool assigned to an assistant did not resolve on that turn.
+  - `client tool '<name>' dropped: <reason>` (warn): A browser client tool declaration was rejected (not in the assistant's allowlist, invalid name, collision with a server tool, or over size limits).
+- **MCP servers and OAuth:**
+  - `MCP server '<id>' tool listing failed: ...` (warn): Refresh failed; the previous tool list remains cached.
+  - `MCP server '<id>' not connected; '<tool>' skipped this turn` (warn): A turn attempted to use an unreachable shared server.
+  - `MCP server '<id>' does not list tool(s) named in its config: ...` (warn): A tool name in `requireApproval`, `argumentRules`, `approvalPreview`, or a preview's `base.tool` does not match any tool advertised by the server. Check for typos so write tools are not left unguarded.
+  - `MCP server '<id>' asked for input: refused (<reason>)` (warn): An elicitation request could not be shown (no active call to attach to, URL mode, unsupported browser, or more than 3 questions on one call) and returned an error to the server.
+  - `MCP server '<id>' connect failed for <user>: ...` (warn): A per-user server rejected the user's token or was unreachable; the model is informed.
+  - For OAuth-enabled MCP servers: `MCP server '<id>' connected`, `MCP server '<id>' disconnected`, `MCP server '<id>' sign-in failed for <user>: ...`, `MCP server '<id>' token refresh failed for <user>: ...`, and `MCP server '<id>' sign-in expired; the user must connect again`. Tokens, authorization codes, and PKCE verifiers are never logged.
 
 ## Troubleshooting
 
-| Symptom                                                                                                            | Cause                                                                                                   | Fix                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| An assistant shows no tools; the log says `Assistant action '<name>' is not available; skipping`                   | `assistants` is missing from `backend.actions.pluginSources`, or `builtinActions` is `false`            | Add the source; set `builtinActions: true` for the built-in read tools                                        |
-| Backend exits with `assistants.defaultModel '<id>' is not one of the configured models`                            | `defaultModel` does not name a configured `<providerId>:<model>`                                        | Fix `defaultModel`                                                                                            |
-| Provider 401 or 403 under `chat turn errored`                                                                      | Wrong key, `baseUrl`, or Azure `apiVersion`; or the env var is not reaching the backend                 | Check the key and URL; confirm the variable is set in the backend's environment                               |
-| A turn ends with tool calls and no reply on an Anthropic-type provider with a custom deployment name               | The SDK falls back to a 4096 output-token ceiling for an id it does not recognise                       | Set `maxOutputTokens` on the model                                                                            |
-| An MCP server is never reachable; the log shows `MCP server '<id>' tool listing failed: ... timed out after <n>ms` | The server takes longer than `connectTimeoutMs` to start                                                | Raise `connectTimeoutMs` (uvx/npx servers often need 15000 to 20000)                                          |
-| "You are not permitted to use assistants"                                                                          | The permission policy denies `assistant.use`                                                            | Grant `assistant.use`; see [Grant assistant.use and assistant.manage](permissions.md)                         |
-| The gear is missing from the sidebar                                                                               | The permission policy denies `assistant.manage`                                                         | Grant `assistant.manage`                                                                                      |
-| "Connect GitHub" stays after signing in, or the sign-in popup fails                                                | The app has no `github` auth provider, or no `integrations` entry for the server's `host`               | Configure the auth provider and the integration; the provider id in `userCredentials` must match              |
-| An OAuth sign-in popup shows the server's error about the redirect                                                 | The authorization server does not allow the backend's callback URL                                      | Allow `<backend>/api/assistants/mcp/oauth/callback` at the server, or have an admin issue a `clientId` for it |
-| The popup says "started by a different Backstage user, or your Backstage session could not be confirmed"           | The browser sent no Backstage cookie to the callback (blocked third-party cookies, or a different host) | Serve the backend on the app's site, or allow its cookies; the cookie is issued on the backend's own domain   |
+| Symptom                                                                                                           | Cause                                                                                                       | Fix                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| An assistant shows no tools; log says `Assistant action '<name>' is not available; skipping`                      | `assistants` is missing from `backend.actions.pluginSources`, or `builtinActions` is `false`                | Add `assistants` (and other plugin sources) to `pluginSources`, and set `builtinActions: true` for built-in tools |
+| Backend exits with `assistants.defaultModel '<id>' is not one of the configured models`                           | `defaultModel` does not match any `<providerId>:<model>` declared under `assistants.providers`              | Update `defaultModel` to a valid configured model ID                                                              |
+| Provider `401` or `403` under `chat turn errored`                                                                 | Invalid API key, wrong `baseUrl` or Azure `apiVersion`, or missing environment variable in the backend      | Verify the key, URL, and that the environment variable is exported to the backend process                         |
+| Turn executes tool calls and ends with no final reply on an Anthropic-type provider with a custom deployment name | `@ai-sdk/anthropic` defaults to a 4096-token output ceiling when it does not recognize the model ID         | Set `maxOutputTokens` explicitly on that model in `app-config.yaml`                                               |
+| MCP server never becomes reachable; log shows `MCP server '<id>' tool listing failed: ... timed out after <n>ms`  | The server takes longer than `connectTimeoutMs` to start                                                    | Increase `connectTimeoutMs` (servers started via `uvx` or `npx` often need `15000` to `20000`)                    |
+| Users see "You are not permitted to use assistants"                                                               | Your permission policy denies `assistant.use`                                                               | Grant `assistant.use`; see [Permissions](permissions.md)                                                          |
+| The admin editor gear icon is missing from the sidebar                                                            | Your permission policy denies `assistant.manage`                                                            | Grant `assistant.manage`; see [Permissions](permissions.md)                                                       |
+| "Connect GitHub" remains after signing in, or the sign-in popup fails                                             | Missing `github` auth provider in `auth.providers`, or missing `integrations` entry for the configured host | Configure both the auth provider and the integration host so they match `userCredentials`                         |
+| An MCP OAuth sign-in popup displays a redirect URI error from the server                                          | The authorization server does not allow the backend's callback URL                                          | Allowlist `<backend>/api/assistants/mcp/oauth/callback` at the server, or configure a pre-registered `clientId`   |
+| OAuth popup says "started by a different Backstage user, or your Backstage session could not be confirmed"        | The browser did not send the Backstage session cookie to the callback (blocked third-party cookies or host) | Serve the backend on the same site as the frontend, or allow cookies for the backend domain                       |

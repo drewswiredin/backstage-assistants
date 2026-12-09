@@ -1,7 +1,7 @@
 {
   "name": "@drewswiredin/backstage-plugin-assistants-backend",
   "version": "0.29.0",
-  "description": "Backend for AI Assistants for Backstage: streams replies and runs Backstage actions as the user.",
+  "description": "Backend plugin for AI Assistants for Backstage: streams chat replies and runs Backstage actions and MCP tools with user permissions.",
   "license": "Apache-2.0",
   "publishConfig": {
     "access": "public"

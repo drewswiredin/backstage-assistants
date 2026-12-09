@@ -1,33 +1,23 @@
 # Chat page, panel, and homepage
 
+The plugin provides three frontend surfaces: a full-page chat experience at `/assistants`, an optional side panel that works alongside any Backstage page, and an optional composer widget for the Backstage home page.
+
 ## Chat page
 
-- Conversations: one list per assistant; a row's menu renames, pins, or
-  deletes it, and pinned conversations sort first.
-- Assistant details: the info button shows an assistant's description, tools
-  grouped by source, and models.
-- A new conversation opens on a welcome with the assistant's description and
-  its starter suggestions; a suggestion sends immediately.
-- Replies have Copy, Copy as rich text (for Teams, Outlook, email), and
-  Regenerate, with a picker between regenerated branches. Reasoning shows in a
-  collapsible block; a tool call without its own UI shows its input and output
-  on expand.
-- The composer holds the model and reasoning effort pickers, takes images
-  (picked or pasted) and text and code files up to 7 MB each, shows a context
-  gauge against the model's `contextWindow`, and stops a running reply. A stopped reply ends with "Request interrupted"; a
-  dropped connection with "Connection lost".
-- Attached images and SVG files open in a fullscreen pan-and-zoom preview.
+The main page at `/assistants` includes:
+
+- **Conversation management:** Each assistant has its own conversation list. Use a conversation's menu to rename, pin, or delete it. Pinned conversations stay at the top.
+- **Assistant details:** The info button displays the assistant's description, available models, and assigned tools grouped by source.
+- **Starter prompts:** New conversations open with the assistant's description and starter suggestions. Clicking a suggestion sends it right away.
+- **Message actions and inspection:** Assistant replies include **Copy**, **Copy as rich text** (for pasting formatted output into Teams, Outlook, or email), and **Regenerate** (with branch navigation when you regenerate a reply). Model reasoning appears in a collapsible block, and standard tool calls can be expanded to inspect their inputs and outputs.
+- **Composer and attachments:** The composer provides model and reasoning-effort pickers, accepts images (selected or pasted) and text or code files up to 7 MB each, displays a context-window usage gauge when `contextWindow` is configured, and lets you stop an in-progress reply. Stopped replies end with "Request interrupted", and dropped connections show "Connection lost".
+- **Media preview:** Attached images and SVG files open in a fullscreen pan-and-zoom viewer.
 
 ## Panel
 
-The panel puts a floating button in the lower right of every page. It opens a
-side panel with one conversation at a time, beside the page rather than over
-it: the page content makes room for it. "Open in Assistants" moves the
-conversation to the full page; nothing is copied.
+The side panel adds a floating button in the bottom-right corner of every page (except on `/assistants` itself, and hidden for users without `assistant.use`). Opening it displays a single conversation alongside the current page, pushing the page layout over rather than covering it. Clicking **Open in Assistants** moves that same conversation to the full `/assistants` page.
 
-The panel wraps the app layout, which is the app plugin's own extension
-point, so it ships as a module for the `app` plugin. Add it to your features
-to turn it on:
+Because the panel wraps the Backstage app layout, it ships as a module for the `app` plugin. Add `assistantsPanelModule` to your app's `features` array to enable it:
 
 ```ts
 import assistantsPlugin, {
@@ -39,86 +29,49 @@ export default createApp({
 });
 ```
 
-The panel opens the default assistant, the one every signed-in user gets
-(designated in the editor with "Make default"). A user who can access more
-than one assistant picks another from the menu on the assistant's name in the
-panel header; the pick is remembered in that browser and starts a fresh
-conversation. If the picked assistant goes away, the panel falls back to the
-default. The history button in the header lists that assistant's earlier
-conversations; picking one continues it in the panel. The model and reasoning
-effort pickers sit in the composer, as on the page.
+### Switching assistants and conversations
 
-`Ctrl+/` (`⌘/` on macOS) toggles the panel. A click on the page or `Esc`
-collapses it to a strip at the right edge with the conversation kept, unless
-it is pinned: the pin in the header keeps it open while you work on the page,
-for example to follow steps it gave you, and is remembered in this browser.
-The strip's left edge is lit in the assistant's color; it glows onto the page
-in a slow pulse while the assistant is working and holds the glow while a
-reply is unread, as the dot on its icon does. Close (the x) removes the strip and brings the button back.
-Backstage dialogs
-and drawers, such as the entity inspector or a Kubernetes pod, open beside the
-panel instead of over it, and clicking or typing in the panel leaves them
-open.
-Dragging the left edge resizes the panel, double-clicking it goes back to the
-default width, and below tablet width it fills the screen. The panel remembers your last quick conversation in this browser; only
-"+" and "Open in Assistants" start fresh. Tools, approvals, forms, and
-attachments work as on the page. The button is hidden on the Assistants page
-itself and for users without `assistant.use`.
+The panel opens with the default assistant (configured via **Make default** in the admin editor). If a user has access to additional assistants, they can switch from the assistant name menu in the panel header. That selection is saved in the browser and starts a new conversation; if the selected assistant is later removed or restricted, the panel falls back to the default assistant.
 
-The panel tells the assistant which page it sits beside (the path, the title,
-and the catalog entity when the page is one), and the assistant can read the
-page itself with the built-in `read_current_page` tool: headings, text,
-buttons, links, tabs, form fields, tables, alerts, graph labels, TechDocs
-content, any open dialog, and the lines of a log around a term. So "what does this mean" and "which button do I
-press" work on any page, with no per-plugin code. The tool shows as a chip in
-the conversation when it runs. To turn it off for the whole app:
+The history button in the panel header lists past conversations for the active assistant so you can resume any of them. The model and reasoning-effort pickers, tool cards, approvals, forms, and attachments all work the same way as on the full chat page.
+
+### Layout, shortcuts, and behavior
+
+- **Toggle shortcut:** Press `Ctrl+/` (`⌘/` on macOS) to open or collapse the panel.
+- **Collapse and pin:** Clicking outside the panel or pressing `Esc` collapses it into a narrow strip on the right edge while keeping the active conversation open. Click the pin icon in the header to keep the panel open while you interact with the page (for example, while following instructions). Pin state is remembered per browser.
+- **Status strip:** The collapsed strip's left edge uses the assistant's accent color. It pulses while the assistant is generating a response and stays lit when a reply is unread, matching the dot on the sidebar icon. Clicking the close (`×`) button hides the strip and restores the floating button.
+- **Dialogs and drawers:** Backstage dialogs and drawers (such as the entity inspector or Kubernetes pod viewer) open beside the panel instead of overlapping it, and interacting with the panel does not dismiss them.
+- **Resizing and persistence:** Drag the left edge of the panel to resize it, or double-click the edge to reset to the default width. Below tablet widths, the panel expands to fill the screen. The panel remembers your last quick conversation in the browser; only **+** and **Open in Assistants** start a new one.
+
+### Page awareness and navigation tools
+
+When you chat from the panel, it sends basic page context with each turn (the current path, page title, and catalog entity reference if you are viewing an entity). In addition, three built-in client tools let assistants understand and navigate your Backstage instance without custom per-plugin code:
+
+- **`read_current_page`:** Extracts an outline of the page the user is viewing, including headings, text, buttons, links, tabs, form fields, tables, alerts, chart or graph labels, TechDocs content, open dialogs, and matching lines from log viewers. This lets users ask questions like "what does this error mean?" or "which button should I click?" on any page. When used, it appears as a chip in the conversation.
+- **`describe_portal`:** Reads the new-frontend-system app tree to inspect installed plugins, top-level pages with their paths, and catalog entity tabs (such as Kubernetes, CI, or API docs). This lets assistants answer questions like "what's available in Backstage?" or "where can I find API docs?" with links, without requiring the visualizer plugin.
+- **`portal__navigate`:** Navigates the user to another path in Backstage (preserving query strings and hashes) while keeping the active conversation open in the side panel, even if the conversation started on `/assistants`. It only allows internal portal paths (rejecting external URLs, `/api` paths, and script URLs). It does not bypass route permissions, so navigating to a restricted page displays Backstage's normal access-denied view. Navigating to a path under `/assistants` opens the conversation on the full page instead. This tool is only enabled when `assistantsPanelModule` is installed.
+
+To disable any of these tools globally across your app, turn off their extensions in `app-config.yaml`:
 
 ```yaml
 app:
   extensions:
     - assistant-client-tool:assistants/read-current-page: false
+    - assistant-client-tool:assistants/describe-portal: false
+    - assistant-client-tool:assistants/portal-navigate: false
 ```
-
-The assistant also knows what this Backstage instance offers through the
-built-in `describe_portal` tool: the installed plugins, every page with its
-path, and the tabs on a catalog entity's page (Kubernetes, CI, API
-definitions, and so on), read from the app tree every new-frontend-system app
-builds. So "what's in Backstage" and "where do I find our API docs" get an
-answer, with links, from any page, and without the visualizer plugin. Turn it
-off the same way, with
-`assistant-client-tool:assistants/describe-portal: false`.
-
-An assistant can also take the user to a page with the built-in
-`portal__navigate` tool: "open the orders API" opens it, and the conversation carries on
-in the panel beside it, including a conversation started on the Assistants
-page. The tool takes a path in this portal (query and hash kept); it refuses
-other sites, `/api` routes, and script URLs, and it doesn't check permissions,
-so a page the user can't see shows Backstage's usual message. A path inside
-the Assistants page opens the conversation there instead. It is a built-in,
-so every assistant has it, and it is offered only when the app has the panel
-module, which is where the conversation continues. Turn it off for the whole
-app with
-`assistant-client-tool:assistants/portal-navigate: false`.
 
 ## Homepage
 
-A composer for an app that uses `@backstage/plugin-home`. It is the panel's
-own surface with the conversation hidden, so the composer is the same one the
-page and the panel use. The first send creates the conversation and hands it
-to the panel, which opens and continues it, and the composer starts over; in
-an app without the panel the conversation opens on the Assistants page.
+If your app uses `@backstage/plugin-home`, you can add a chat composer widget to the home page. It uses the same composer as the chat page and side panel. Submitting a prompt creates a new conversation, hands it off to the side panel (or opens `/assistants` if the panel module is not installed), and resets the widget for the next question.
 
-It ships behind its own entry point, `/home`, and needs
-`@backstage/plugin-home-react` in your app. That package is an optional peer
-dependency, so the plugin never pulls it in and an app without a home page
-never loads it, but your package manager won't install it for you either. Add
-it next to `@backstage/plugin-home`:
+The homepage module is exported from the `/home` entry point and has an optional peer dependency on `@backstage/plugin-home-react` (so apps without a home page do not pull it in). Install `@backstage/plugin-home-react` alongside `@backstage/plugin-home`:
 
-```sh
+```bash
 yarn --cwd packages/app add @backstage/plugin-home-react
 ```
 
-Then add the module to your features:
+Register `assistantsHomeModule` in your app's `features`:
 
 ```ts
 import { assistantsHomeModule } from '@drewswiredin/backstage-plugin-assistants/home';
@@ -128,22 +81,20 @@ export default createApp({
 });
 ```
 
-The module adds one widget, `AssistantComposer`. Its look is set with
-`variant`:
+The module registers a `HomePageWidget` named `AssistantComposer`. You can choose from four visual variants using the `variant` option:
 
-![The homepage composer's four looks: bar across the top, padded and full side by side, titled below](images/home-composer.png)
+![The four homepage composer variants: bar across the top, padded and full side by side, and titled below](images/home-composer.png)
 
-| `variant`          | Looks like                                                                                                                                                         | Grid rows |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
-| `bar`              | The composer alone on one row, like a search bar: no header, no assistant picker, no model picker. It uses the user's last picked assistant, else the default one. | 2         |
-| `padded` (default) | The assistant picker and the full composer (attachments, model, reasoning effort), framed inside the card's padding.                                               | 3         |
-| `full`             | The same, filling the card edge to edge.                                                                                                                           | 3         |
-| `titled`           | `padded` under a card header, like the other home cards. `title` sets the header text (default "Ask the assistant").                                               | 4         |
+| `variant`          | Appearance                                                                                                                                                                     | Grid rows |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| `bar`              | A single-row search-style composer with no header, assistant picker, or model picker. Sends to the user's last selected assistant, or the default assistant if none is stored. | 2         |
+| `padded` (default) | The assistant picker and full composer (attachments, model, and reasoning effort pickers) inside the standard card padding.                                                    | 3         |
+| `full`             | Same controls as `padded`, extending edge to edge inside the home card.                                                                                                        | 3         |
+| `titled`           | Same as `padded`, with a standard home card header above it. Customize the heading with `title` (defaults to `"Ask the assistant"`).                                           | 4         |
 
-`width` sets the composer's width as a percentage of the card, 20 to 100: 100
-by default for `bar`, like a search bar, and 80 for the others.
+You can also set `width` to control the composer's width as a percentage of the card (`20` to `100`). It defaults to `100` for `bar` and `80` for the other variants.
 
-Configure the widget and place it on the home page's grid by its name:
+Configure the widget and place it on the home page grid in `app-config.yaml`:
 
 ```yaml
 app:
@@ -159,17 +110,12 @@ app:
               column: 0
               row: 0
               width: 12
-              height: 2 # the variant's grid rows
+              height: 2 # match the variant's grid rows
 ```
 
-The composer's hint text is the assistant's own "Composer placeholder", set in
-the editor, else "Ask about your services, docs, or anything in Backstage…".
-For the `bar`, a placeholder such as "Ask anything about our systems…" on the
-default assistant makes it read like a search box. A user's saved home layout
-wins over `defaultConfig` until they choose "Restore defaults".
+The input placeholder uses the active assistant's **Composer placeholder** field from the admin editor, falling back to `"Ask about your services, docs, or anything in Backstage…"`. For the `bar` variant, setting a prompt like `"Ask anything about our systems…"` on your default assistant makes it feel like a portal search bar. Note that a user's saved custom home layout takes precedence over `defaultConfig` until they click **Restore defaults**.
 
-To render it somewhere else, such as inside your own card or page, use the
-component the entry point exports:
+To embed the composer outside the home grid (such as inside a custom card or page), import the `AssistantComposer` component directly:
 
 ```tsx
 import { AssistantComposer } from '@drewswiredin/backstage-plugin-assistants/home';
@@ -177,49 +123,31 @@ import { AssistantComposer } from '@drewswiredin/backstage-plugin-assistants/hom
 <AssistantComposer variant="padded" width={90} />;
 ```
 
-`full` assumes the home card's 16 px content padding; the other variants fit
-any container.
+The `full` variant expects the home card's 16 px padding; the other variants work in any container.
 
 ## Generative UI
 
-Four built-in client tools are always available and need no config:
+The plugin includes five built-in client tools that require no backend configuration:
 
-- `render_form`: an inline form; the submitted values become the tool result.
-- `download_file`: a download chip for a text file the assistant generates
-  (CSV, JSON, Markdown, code, SVG), with Copy for text files.
-- `read_current_page`: the page the user is looking at, as an outline (see
-  [Panel](#panel)). An app can turn it off.
-- `describe_portal`: this instance's plugins, pages, and entity tabs (see
-  [Panel](#panel)). An app can turn it off.
+- **`render_form`:** Displays an inline form inside the chat and returns the submitted values to the model.
+- **`download_file`:** Renders a download chip for generated text files (CSV, JSON, Markdown, source code, or SVG) with a copy button.
+- **`read_current_page`:** Reads an outline of the page the user is viewing (see [Panel](#panel)). Can be disabled in app config.
+- **`describe_portal`:** Lists installed plugins, pages, and entity tabs (see [Panel](#panel)). Can be disabled in app config.
+- **`portal__navigate`:** Navigates to another page in Backstage while keeping the chat open in the side panel (see [Panel](#panel)). Available when the panel module is installed and can be disabled in app config.
 
-Mermaid code blocks render as diagrams themed to the Backstage light or dark
-mode, with a fullscreen pan-and-zoom view. Markdown renders with GitHub
-Flavored Markdown, so tables, task lists, and strikethrough come through.
+Assistant replies support GitHub Flavored Markdown (tables, task lists, strikethrough) and Mermaid diagrams. Mermaid code blocks render inline using Backstage's current light or dark theme and open in a fullscreen pan-and-zoom view.
 
 ### Forms and scaffolder pickers
 
-Assistants can show an inline form (the `render_form` tool) built from
-Backstage scaffolder field extensions (owner, entity, and repo pickers, plus
-any custom field), resolved at runtime from the app. With
-`@backstage/plugin-scaffolder` registered the pickers populate from the
-catalog; without it, forms render with plain inputs.
+When an assistant calls `render_form`, the form resolves Backstage scaffolder field extensions at runtime (including owner, entity, and repo pickers, as well as any custom fields registered in your app). If `@backstage/plugin-scaffolder` is installed, those pickers populate from the catalog; otherwise, they fall back to plain inputs.
 
-A scaffolder template's parameters render as-is, `ui:field` and `ui:options`
-included, so an assistant can show a template's own form in the conversation and
-run the template with the submitted values. See
-[the actions that flow needs](tools.md#run-a-scaffolder-template-from-the-conversation).
+Because scaffolder parameter schemas render with `ui:field` and `ui:options` intact, an assistant can display a scaffolder template's exact form inside the conversation and then run the template with the submitted values. See [Run a scaffolder template from the conversation](tools.md#run-a-scaffolder-template-from-the-conversation) for setup details.
 
 ## Customize the sidebar
 
-The plugin's nav entry has the id `page:assistants`; in a custom
-`NavContentBlueprint`, `take()` it to place it yourself. Its icon carries a
-live dot: amber while any of the user's conversations is working, red while
-one is unread, wherever it started.
+The plugin registers its navigation item under the id `page:assistants`. Its icon displays a live status dot: amber while any of the user's conversations are running, and red when a reply is unread, regardless of which surface started the conversation.
 
-The auto-registered nav entry is not permission-gated: a user without
-`assistant.use` still sees it and lands on a "You are not permitted to use
-assistants" page. To hide the plugin entirely for them, `take()` the entry
-and render it behind a `usePermission(assistantUsePermission)` check:
+By default, the sidebar entry is visible to all users; users without `assistant.use` see a "You are not permitted to use assistants" message when they open it. If you want to hide the sidebar item completely for unauthorized users, `take()` the entry in a custom `NavContentBlueprint` and wrap it with `usePermission`:
 
 ```tsx
 // packages/app/src/modules/nav/Sidebar.tsx
@@ -253,5 +181,4 @@ export const SidebarContent = NavContentBlueprint.make({
 });
 ```
 
-A sidebar item you build yourself gets the same dot from
-`<AssistantsNavIcon />`.
+If you build a completely custom sidebar item instead of taking `page:assistants`, import `<AssistantsNavIcon />` from `@drewswiredin/backstage-plugin-assistants` to keep the live status dot.

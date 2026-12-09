@@ -2,16 +2,13 @@
 
 ## Configure a provider
 
-Model ids are `<providerId>:<model>`, where `providerId` is your key under
-`providers`. All four `type`s are built in and their AI SDK packages ship with
-this plugin. Several providers can be configured at once; the union of their
-`models` is the pool. Every `models` entry is an object with a `name`;
-`contextWindow`, `reasoning`, and `maxOutputTokens` are optional. A plain
-string list fails validation at startup.
+Models are referenced throughout the plugin as `<providerId>:<model>`, where `providerId` is the key you choose under `assistants.providers`. Four provider types are built in, with their corresponding Vercel AI SDK packages bundled with the backend plugin: `openai`, `anthropic`, `azure`, and `openai-compatible`.
 
-Each example below sits under `assistants.providers`.
+You can configure multiple providers at once; all of their models are combined into the available model pool. Each entry under `models` must be an object with a `name` field (plain string lists fail startup validation). `contextWindow`, `reasoning`, and `maxOutputTokens` are optional.
 
-OpenAI:
+Each example below sits under `assistants.providers` in `app-config.yaml`.
+
+### OpenAI
 
 ```yaml
 openai:
@@ -21,10 +18,10 @@ openai:
     - name: gpt-5.5
       contextWindow: 400000
       reasoning: true
-# ids: openai:gpt-5.5
+# Model ID: openai:gpt-5.5
 ```
 
-Anthropic:
+### Anthropic
 
 ```yaml
 anthropic:
@@ -37,13 +34,12 @@ anthropic:
     - name: claude-sonnet-5
       contextWindow: 1000000
       reasoning: true
-# ids: anthropic:claude-opus-5, anthropic:claude-sonnet-5
+# Model IDs: anthropic:claude-opus-5, anthropic:claude-sonnet-5
 ```
 
-Azure OpenAI / AI Foundry: `models` are your deployment names. Point `baseUrl`
-at the resource's `/openai` path; requests use the `v1` API. For the older
-deployment-based URLs, set `options.useDeploymentBasedUrls: true` and a dated
-`options.apiVersion`:
+### Azure OpenAI / AI Foundry
+
+For Azure, `models[].name` should match your deployment names. Point `baseUrl` at your resource's `/openai` path to use the `v1` API. If you need legacy deployment-based URLs, set `options.useDeploymentBasedUrls: true` and provide a dated `options.apiVersion`.
 
 ```yaml
 azure:
@@ -54,11 +50,12 @@ azure:
     - name: my-gpt-5-5-deployment
       contextWindow: 400000
       reasoning: true
-# ids: azure:my-gpt-5-5-deployment
+# Model ID: azure:my-gpt-5-5-deployment
 ```
 
-OpenAI-compatible (OpenRouter, local gateways, and similar) uses the OpenAI SDK
-with a `baseUrl`:
+### OpenAI-compatible endpoints
+
+Use `openai-compatible` with a `baseUrl` for gateways like OpenRouter, LiteLLM, or self-hosted endpoints that implement the OpenAI API:
 
 ```yaml
 openrouter:
@@ -72,65 +69,57 @@ openrouter:
     - name: openai/gpt-5.5
       contextWindow: 400000
       reasoning: true
-# ids: openrouter:anthropic/claude-sonnet-5, openrouter:openai/gpt-5.5
+# Model IDs: openrouter:anthropic/claude-sonnet-5, openrouter:openai/gpt-5.5
 ```
 
 ### Per-model options
 
-`contextWindow` is the model's input limit in tokens and drives the context
-gauge in the chat header; omit it to leave the limit unknown.
+#### `contextWindow`
 
-`reasoning: true` marks a model that reasons. The chat then offers an effort
-picker next to the model picker. Config says only whether a model reasons,
-never which tiers it has (under `assistants.providers.<id>`):
+Specifies the model's maximum input token limit. The chat UI uses this value to display the context usage gauge. If omitted, the limit is treated as unknown.
+
+#### `reasoning`
+
+Set `reasoning: true` on models that support configurable reasoning effort. When enabled, the chat composer shows a reasoning effort picker next to the model picker.
 
 ```yaml
+# Under assistants.providers.<id>
 models:
   - name: gpt-5.5
     reasoning: true
-  - name: my-small-deployment # no flag: no picker for this model
+  - name: my-small-deployment # omitted: no reasoning picker for this model
 ```
 
-The tiers are fixed and the same for every reasoning model (low, medium, high,
-max), translated to the provider's own knob at request time:
+The picker offers a fixed set of tiers (`low`, `medium`, `high`, `max`) plus `Default`. When `Default` is selected, no reasoning parameter is sent so the provider uses its own default (there is no `off` tier). Selections are saved per conversation. At request time, the selected tier is mapped to the provider's parameter:
 
-| Provider type                          | Sent as                                                         |
+| Provider type                          | Request option                                                  |
 | -------------------------------------- | --------------------------------------------------------------- |
-| `openai`, `openai-compatible`, `azure` | `reasoningEffort: <tier>` (`max` as `xhigh`)                    |
+| `openai`, `openai-compatible`, `azure` | `reasoningEffort: <tier>` (`max` is sent as `xhigh`)            |
 | `anthropic`                            | `thinking: { type: adaptive }` + `output_config.effort: <tier>` |
 
-Tiers are forwarded by name; nothing here invents token budgets. The picker
-starts at Default and sends nothing, so the provider's own default stands;
-there is no `off` tier. The tier is remembered per conversation. Reasoning
-output renders as a collapsible Reasoning block in the chat, independent of
-this setting.
+Tiers are forwarded directly without hardcoding token budgets. Any reasoning output returned by a model is always displayed in a collapsible **Reasoning** block in the chat, whether or not `reasoning: true` is configured.
 
-Set `reasoning: true` only on Anthropic models Claude 4.6 or later; older
-models reject the request. The `max` tier is sent as `xhigh` to OpenAI-style
-providers.
+> **Anthropic compatibility:** Only enable `reasoning: true` on Anthropic Claude 4.6 or later models. Older Claude models reject the `adaptive` thinking parameter.
 
-`maxOutputTokens` caps the tokens a model may generate per turn; omit it and
-the provider's own default stands. Symptom that calls for it: on an
-Anthropic-type provider with a custom deployment name (not a plain `claude-*`
-id), tool calls run normally and the turn ends with no reply, because
-`@ai-sdk/anthropic` falls back to a 4096-token ceiling for an id it does not
-recognize. Fix (under
-`assistants.providers.<id>`):
+#### `maxOutputTokens`
+
+Sets an explicit maximum output token limit per turn. Leave it unset to use the provider's default.
+
+You typically only need this option on an Anthropic-type provider using a custom deployment name (rather than a standard `claude-*` model ID). Because `@ai-sdk/anthropic` falls back to a 4096-token output ceiling for unrecognized model names, a turn may run tool calls and then stop without producing a final reply. Setting `maxOutputTokens` fixes this:
 
 ```yaml
+# Under assistants.providers.<id>
 models:
-  - name: my-foundry-deployment # a bare deployment name, not a Claude id
+  - name: my-foundry-deployment # custom deployment name, not a standard claude-* ID
     reasoning: true
     maxOutputTokens: 128000
 ```
 
 ## Add a provider type from a backend module
 
-A backend module can serve provider types beyond the four built in, for
-example a cloud SDK or a company AI gateway, through
-`assistantsModelProvidersExtensionPoint`. The module registers a factory for
-a `type`; each `assistants.providers.<id>` block with that `type` is handed to
-it, with its `models` read as usual:
+If you want to integrate a custom cloud SDK or internal AI gateway, you can register a new provider type from a Backstage backend module using `assistantsModelProvidersExtensionPoint`.
+
+Register a factory for your custom `type`. Any `assistants.providers.<id>` block using that `type` is passed to your factory, while its `models` list is parsed as usual:
 
 ```ts
 import { createBackendModule } from '@backstage/backend-plugin-api';
@@ -162,33 +151,21 @@ assistants:
       url: https://ai.example.com
       models:
         - name: frontier-large
-# ids: corp:frontier-large
+# Model ID: corp:frontier-large
 ```
 
-`languageModel` returns an AI SDK language model. `reasoningOptions(name,
-level)` supplies the `providerOptions` for the effort tiers of models marked
-`reasoning: true`; omit it and no tier is sent. A built-in type can't be
-replaced, and an unknown `type` fails at startup with the list of types
-available.
+Your factory returns an object with `languageModel`, which returns an AI SDK language model instance. You can also supply an optional `reasoningOptions(name, level)` callback to return `providerOptions` for models with `reasoning: true` (if omitted, no reasoning tier is sent). Built-in provider types cannot be overridden, and configuring an unregistered `type` fails at startup with a list of available types.
 
-**Providers that run their own tool loop.** An agent SDK or CLI executes
-tools itself rather than returning calls for the plugin to run. Such a
-provider sets `runsOwnToolLoop: true` and receives the turn's tools in
-`languageModel(name, turn)` as `turn.tools`, each with its JSON Schema and an
-`execute` that runs the tool as the plugin would: as the user, behind the
-approval gate and argument rules. It reports each call and result as
-provider-executed tool parts named as in `turn.tools`. The turn runs as
-usual otherwise:
+### Providers that run their own tool loop
 
-- A gated call shows the approval card while the provider waits; Allow runs
-  it, Deny returns the denial to the model, and Always allow covers that tool
-  for the rest of the turn.
-- A client tool's call runs in the browser and its result returns to the
-  provider. `render_form` waits for the form; a tool that needs nothing from
-  the user (`read_current_page`, `describe_portal`, a read-only contributed
-  tool) runs at once; one that would ask first (a write, or Connect) is
-  declined with a message the model sees.
-- An MCP server's question shows on its call as usual.
+Some agent SDKs or CLI wrappers execute tools inside their own loop instead of returning tool calls for the plugin to run. To support this, set `runsOwnToolLoop: true` on your provider factory.
 
-A held call waits up to 10 minutes and is answered through
-`POST /held-calls/:id`, from any replica. Stop ends the wait.
+When enabled, `languageModel(name, turn)` receives `turn.tools`, where each entry includes its JSON Schema and an `execute` function that runs the tool with the plugin's normal behavior (user credentials, approval gates, and argument rules). The provider should emit calls and results as provider-executed tool parts using the names in `turn.tools`.
+
+Interactive tool flows continue to work during a provider-managed loop:
+
+- **Approvals:** Gated calls display the approval card in the chat while the provider waits. Approving runs the tool, denying returns a denial to the model, and **Always allow** covers that tool for the rest of the turn.
+- **Client tools:** Browser tools run in the user's browser and return their results to the provider. `render_form` pauses until the user submits, and read-only tools that need no user interaction (`read_current_page`, `describe_portal`, or read-only custom tools) run immediately. Client tools that require an interactive prompt (writes or a **Connect** sign-in) are declined with a message explaining why to the model.
+- **MCP elicitation:** Questions from MCP servers render on their tool call card as usual.
+
+Held calls wait up to 10 minutes and can be answered via `POST /held-calls/:id` on any backend replica. Clicking **Stop** cancels the wait.

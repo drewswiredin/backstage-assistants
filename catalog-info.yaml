@@ -2,7 +2,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: backstage-assistants
-  description: AI Assistants for Backstage — in-portal chat over the catalog, TechDocs, Actions, and MCP tools.
+  description: AI chat plugin for Backstage with catalog and TechDocs search, Backstage actions, and MCP server integration.
   annotations:
     github.com/project-slug: drewswiredin/backstage-assistants
     backstage.io/techdocs-ref: dir:.
