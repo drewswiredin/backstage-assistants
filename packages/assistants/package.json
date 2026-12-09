@@ -1,6 +1,6 @@
 {
   "name": "@drewswiredin/backstage-plugin-assistants",
-  "version": "0.29.0",
+  "version": "0.29.1",
   "description": "Frontend plugin for AI Assistants for Backstage: chat page, collapsible side panel, homepage composer, and in-app assistant editor.",
   "license": "Apache-2.0",
   "engines": {
