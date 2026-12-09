@@ -3,6 +3,12 @@
 All notable changes to `@drewswiredin/backstage-plugin-assistants`. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Fixed
+
+- The assistant picker dropdown in the panel and homepage composer now expands to fit assistant names (up to 360 px) with compact icon spacing, truncates very long titles cleanly with an ellipsis, and leaves space before the active checkmark so it never overlaps text.
+
 ## 0.29.0 - 2026-11-24
 
 ### Changed

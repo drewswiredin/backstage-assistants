@@ -140,8 +140,10 @@ export interface EmbeddedAssistantProps {
   onClose: () => void;
 }
 
-/** The assistant picker's fixed width; its menu is the same width. */
+/** The assistant picker's resting width and its menu's minimum width. */
 const PICKER_WIDTH = 240;
+/** Cap on the assistant picker menu so a very long name truncates cleanly. */
+const PICKER_MENU_MAX_WIDTH = 360;
 
 /**
  * A thread setting (model, effort) is saved in the background; the choice
@@ -177,7 +179,7 @@ const useStyles = makeStyles(theme => ({
   // The assistant name as a menu trigger when there is more than one.
   // A fixed-width picker (a wide header no longer floats the arrow to the
   // far edge) that gives way to the header buttons in a narrow panel; a long
-  // name is cut with an ellipsis, and the menu matches.
+  // name is cut with an ellipsis, while the menu expands up to its cap.
   picker: {
     flex: '0 1 auto',
     width: PICKER_WIDTH,
@@ -195,6 +197,21 @@ const useStyles = makeStyles(theme => ({
     '& > svg': {
       flexShrink: 0,
     },
+  },
+  pickerMenuPaper: {
+    minWidth: PICKER_WIDTH,
+    maxWidth: `min(${PICKER_MENU_MAX_WIDTH}px, calc(100% - ${theme.spacing(
+      4,
+    )}px))`,
+  },
+  pickerMenuIcon: {
+    minWidth: 32,
+    display: 'inline-flex',
+    alignItems: 'center',
+  },
+  pickerMenuCheck: {
+    marginLeft: theme.spacing(1.5),
+    flexShrink: 0,
   },
   headerSpacer: {
     flex: 1,
@@ -805,7 +822,7 @@ function EmbeddedChrome({
               getContentAnchorEl={null}
               anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
               PaperProps={{
-                style: { width: pickerAnchor?.offsetWidth ?? PICKER_WIDTH },
+                className: classes.pickerMenuPaper,
               }}
             >
               {status.assistants.map(a => (
@@ -817,7 +834,7 @@ function EmbeddedChrome({
                     if (a.id !== assistant.id) onAssistantChange(a.id);
                   }}
                 >
-                  <ListItemIcon>
+                  <ListItemIcon className={classes.pickerMenuIcon}>
                     <StatusDot status={assistantStatus(a.id)}>
                       <AssistantAvatar color={a.color} size={22} />
                     </StatusDot>
@@ -825,9 +842,18 @@ function EmbeddedChrome({
                   <ListItemText
                     primary={a.title}
                     secondary={a.isDefault ? 'Default' : undefined}
+                    primaryTypographyProps={{ variant: 'body2', noWrap: true }}
+                    secondaryTypographyProps={{
+                      variant: 'caption',
+                      noWrap: true,
+                    }}
                   />
                   {a.id === assistant.id && (
-                    <CheckIcon fontSize="small" color="action" />
+                    <CheckIcon
+                      fontSize="small"
+                      color="action"
+                      className={classes.pickerMenuCheck}
+                    />
                   )}
                 </MenuItem>
               ))}
