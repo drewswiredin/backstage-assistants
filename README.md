@@ -6,7 +6,7 @@
 
 AI chat for Backstage that stays beside you as you work. Open the side panel on any page, ask about what you are looking at, and get answers from your software catalog and TechDocs with tables and diagrams. Assistants can also fill in scaffolder forms, run Backstage actions as the signed-in user, and call MCP servers.
 
-![AI Assistants side panel open beside the Backstage catalog, explaining a system with a component table and an architecture diagram](https://raw.githubusercontent.com/drewswiredin/backstage-assistants/main/docs/images/explain-system.png)
+![AI Assistants side panel open beside the Backstage catalog, with a user asking to explain the podcast system and the assistant answering with its tool calls, a component table, and an architecture diagram](https://raw.githubusercontent.com/drewswiredin/backstage-assistants/main/docs/images/explain-system.png)
 
 **Documentation:** [drewswiredin.github.io/backstage-assistants](https://drewswiredin.github.io/backstage-assistants/)
 

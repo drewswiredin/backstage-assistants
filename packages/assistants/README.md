@@ -4,7 +4,7 @@ Frontend plugin for [AI Assistants for Backstage](https://github.com/drewswiredi
 
 AI chat for Backstage that stays beside you as you work. Open the side panel on any page, ask about what you are looking at, and get answers from your software catalog and TechDocs with tables and diagrams. Assistants can also fill in scaffolder forms, run Backstage actions as the signed-in user, and call MCP servers.
 
-[![AI Assistants side panel open beside the Backstage catalog, explaining a system with a component table and an architecture diagram](https://raw.githubusercontent.com/drewswiredin/backstage-assistants/main/docs/images/explain-system.png)](https://github.com/user-attachments/assets/5891c498-5181-42d7-81bb-1af57e4d465c)
+[![AI Assistants side panel open beside the Backstage catalog, with a user asking to explain the podcast system and the assistant answering with its tool calls, a component table, and an architecture diagram](https://raw.githubusercontent.com/drewswiredin/backstage-assistants/main/docs/images/explain-system.png)](https://github.com/user-attachments/assets/5891c498-5181-42d7-81bb-1af57e4d465c)
 
 Pairs with [`@drewswiredin/backstage-plugin-assistants-backend`](https://www.npmjs.com/package/@drewswiredin/backstage-plugin-assistants-backend), which connects to your models and stores conversations in SQLite, Postgres, or MySQL.
 
