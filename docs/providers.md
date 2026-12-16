@@ -1,3 +1,9 @@
+---
+title: Model providers
+description: >-
+  Connect Backstage AI Assistants to OpenAI, Anthropic, Azure OpenAI, or OpenAI-compatible endpoints such as OpenRouter, LiteLLM, Ollama, and vLLM.
+---
+
 # Model providers
 
 ## Configure a provider
@@ -55,7 +61,7 @@ azure:
 
 ### OpenAI-compatible endpoints
 
-Use `openai-compatible` with a `baseUrl` for gateways like OpenRouter, LiteLLM, or self-hosted endpoints that implement the OpenAI API:
+Use `openai-compatible` with a `baseUrl` for gateways like OpenRouter and LiteLLM, or self-hosted servers that implement the OpenAI API, such as Ollama and vLLM. `apiKey` is required, so use any placeholder value for a server that does not check it:
 
 ```yaml
 openrouter:

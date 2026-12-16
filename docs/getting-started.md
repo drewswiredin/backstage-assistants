@@ -1,3 +1,9 @@
+---
+title: Install and configure
+description: >-
+  Install the AI Assistants plugin for Backstage, connect a model provider, and start chatting. Runs on SQLite, Postgres, or MySQL.
+---
+
 # Getting started
 
 ## Requirements
@@ -5,7 +11,7 @@
 - **Backstage 1.56 or later** using the new frontend system (`createApp` from `@backstage/frontend-defaults`) and the new backend system (`@backstage/backend-defaults`). Legacy apps built on `@backstage/app-defaults` are not supported.
 - **Node 22.12 or later.**
 - **React 18** and **`react-router-dom` ^6.30.2** in your frontend app (peer dependencies).
-- **Database:** SQLite, Postgres, or MySQL for the backend plugin.
+- **Database:** SQLite, Postgres, or MySQL for the backend plugin. No vector database is needed.
 - **Model provider:** An API key for OpenAI, Anthropic, Azure OpenAI / AI Foundry, an OpenAI-compatible endpoint such as [OpenRouter](https://openrouter.ai), or a custom provider registered by a backend module.
 - **Signals (recommended):** `@backstage/plugin-signals` in the frontend and `@backstage/plugin-signals-backend` in the backend. When installed, the UI receives live working and unread updates over Signals; otherwise, it falls back to polling.
 
@@ -111,6 +117,8 @@ On first startup, the backend seeds one default assistant that is available to e
 ### Managing assistants in the UI
 
 Individual assistants (their title, description, system prompt, access rules, tools, and allowed models) are stored in the plugin database and managed in the UI rather than in `app-config.yaml`. Users with the `assistant.manage` permission see a gear icon in the chat sidebar that opens the admin editor.
+
+![The assistant editor, with fields for title, starter suggestions, models, access, and system prompt](images/assistant-editor.png)
 
 Exactly one assistant is designated as the **default assistant**. Every signed-in user has access to it, and the side panel opens it by default. Clicking **Make default** in the editor assigns that role and opens the assistant to all signed-in users. The default assistant cannot be deleted or access-restricted until another assistant is designated as the default.
 

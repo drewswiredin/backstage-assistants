@@ -1,3 +1,9 @@
+---
+title: Client tools
+description: >-
+  Register custom tools from any Backstage plugin that AI assistants run in the browser with the signed-in user's session.
+---
+
 # Client tools
 
 Some internal systems authenticate directly in the browser under the user's session, such as a Kubernetes cluster behind a cloud identity provider, Azure DevOps, GitHub, or any API your frontend plugins already call with per-user OAuth tokens.

@@ -1,3 +1,9 @@
+---
+title: Actions and tools
+description: >-
+  Let Backstage AI assistants search the catalog and TechDocs, run Backstage actions as the signed-in user, and run scaffolder templates from chat.
+---
+
 # Actions and tools
 
 ## Give an assistant Backstage actions

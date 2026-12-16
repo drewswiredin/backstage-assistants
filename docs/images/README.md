@@ -15,14 +15,16 @@ video's URL there too. The project README puts that URL on a
 line of its own, which GitHub renders as a player. npm doesn't play video, so
 the frontend README shows the still and links it to the attachment.
 
-| File                 | Used by                                                                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `icon.svg`           | the source of `icon.png`: Remix Icon `robot-2-line` (Apache-2.0) in Backstage teal                                                                           |
-| `icon.png`           | 256x256 render of `icon.svg`; the backstage.io directory entry's icon, copied to `microsite/static/img/assistants-logo.png` per `docs/marketplace/README.md` |
-| `explain-system.png` | frontend README and `docs/index.md`: still of `explain-system.mp4`, the panel's answer with an architecture diagram                                          |
-| `create-project.png` | `docs/index.md`: still of `create-project.mp4`, a scaffolder form with the owner picker open                                                                 |
-| `home-composer.png`  | `docs/frontend.md`: the homepage composer's four looks, from `ui-tour.mp4`                                                                                   |
-| `ui-tour.png`        | `docs/index.md`: still of `ui-tour.mp4`, showing the chat page and in-app assistant editor                                                                   |
+| File                   | Used by                                                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `icon.svg`             | the source of `icon.png`: Remix Icon `robot-2-line` (Apache-2.0) in Backstage teal                                                                           |
+| `icon.png`             | 256x256 render of `icon.svg`; the backstage.io directory entry's icon, copied to `microsite/static/img/assistants-logo.png` per `docs/marketplace/README.md` |
+| `explain-system.png`   | every README and overview: still of `explain-system.mp4`, the panel's answer with an architecture diagram; also the link-preview image                       |
+| `create-project.png`   | READMEs and `docs/index.md`: still of `create-project.mp4`, a scaffolder form with the owner picker open                                                     |
+| `approval.png`         | READMEs, `docs/index.md`, and `docs/approvals.md`: still of `create-project.mp4`, the approval card                                                          |
+| `home-composer.png`    | `docs/frontend.md`: the homepage composer's four looks, from `ui-tour.mp4`                                                                                   |
+| `home-panel.png`       | READMEs and `docs/index.md`: still of `ui-tour.mp4`, a homepage question answered in the panel                                                               |
+| `assistant-editor.png` | `docs/getting-started.md`: still of `ui-tour.mp4`, the assistant editor                                                                                      |
 
 | Video (`docs/media/`) | Attachment id                          | Shows                                                                                                              |
 | --------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |

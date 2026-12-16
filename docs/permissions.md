@@ -1,3 +1,9 @@
+---
+title: Permissions
+description: >-
+  Control who can chat with AI assistants in Backstage and who can manage them, using the Backstage permission framework.
+---
+
 # Grant assistant.use and assistant.manage
 
 The plugin defines two Backstage permissions in `@drewswiredin/backstage-plugin-assistants-common` (exported as `assistantUsePermission`, `assistantManagePermission`, and the `assistantsPermissions` array):

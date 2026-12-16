@@ -1,3 +1,9 @@
+---
+title: Tool approvals
+description: >-
+  Require a user to allow or deny selected Backstage actions and MCP tools in the chat before an AI assistant runs them.
+---
+
 # Require approval before a tool runs
 
 Tool approvals are configured globally in `app-config.yaml` rather than per assistant. List Backstage action IDs or client tool names under `assistants.requireApproval`, and MCP server tool names under `assistants.mcp.servers.<id>.requireApproval`. Whenever an assistant invokes a listed tool, the turn pauses and displays an **Allow / Deny** prompt in the conversation before the tool executes.
@@ -22,6 +28,8 @@ assistants:
 ## User experience
 
 When the model calls a gated tool, the response pauses and renders an approval card:
+
+![An approval card in the side panel showing the exact template input, with Allow, Always allow, and Deny buttons](images/approval.png)
 
 - **Allow** executes the tool normally (using the user's credentials for Backstage actions, or the server's configured or per-user token for MCP tools).
 - **Always allow** approves the call and automatically approves that same tool for the rest of the conversation. (This option is hidden for per-user MCP servers that set `allowStandingApproval: false`, and is never offered for client tools.)

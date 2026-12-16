@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{# Search and link-preview metadata. Each page sets title and description in its front matter. #}
+{% block extrahead %}
+  {{ super() }}
+  {% set title = page.meta.title if page and page.meta and page.meta.title else config.site_name %}
+  {% set description = page.meta.description if page and page.meta and page.meta.description else config.site_description %}
+  {% set image = config.site_url ~ "images/explain-system.png" %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ config.site_name }}">
+  <meta property="og:title" content="{{ title | e }}">
+  <meta property="og:description" content="{{ description | e }}">
+  {% if page and page.canonical_url %}
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  {% endif %}
+  <meta property="og:image" content="{{ image }}">
+  <meta property="og:image:alt" content="The AI Assistants side panel open beside the Backstage catalog, answering with a table and an architecture diagram">
+  <meta name="twitter:card" content="summary_large_image">
+  {% if page and page.is_homepage %}
+  <script type="application/ld+json">
+  {{ {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": config.site_name,
+    "description": description,
+    "url": config.site_url,
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "author": { "@type": "Person", "name": "Andrew Holder", "url": "https://github.com/drewswiredin" },
+    "sameAs": [config.repo_url, "https://www.npmjs.com/package/@drewswiredin/backstage-plugin-assistants"],
+    "screenshot": [
+      config.site_url ~ "images/explain-system.png",
+      config.site_url ~ "images/create-project.png",
+      config.site_url ~ "images/approval.png",
+      config.site_url ~ "images/home-panel.png"
+    ]
+  } | tojson }}
+  </script>
+  {% endif %}
+{% endblock %}

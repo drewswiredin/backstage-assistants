@@ -1,14 +1,16 @@
 site_name: AI Assistants for Backstage
 site_url: https://drewswiredin.github.io/backstage-assistants/
 site_description: >-
-  An AI chat plugin for Backstage that searches your catalog and TechDocs and
-  runs Backstage actions and MCP tools with the signed-in user's permissions.
+  Open-source AI chat for Backstage in a side panel on every page. Answers from
+  your catalog and TechDocs, scaffolder forms in chat, and MCP tools. No vector
+  database needed.
 repo_url: https://github.com/drewswiredin/backstage-assistants
 edit_uri: edit/main/docs/
 nav:
   - Overview: index.md
   - Getting started: getting-started.md
   - Chat page, panel, and homepage: frontend.md
+  - FAQ: faq.md
   - Configure:
       - Model providers: providers.md
       - Actions and tools: tools.md
@@ -30,6 +32,9 @@ exclude_docs: |
   media/
   marketplace/
   images/README.md
+theme:
+  name: material
+  custom_dir: overrides
 plugins:
   - techdocs-core
 markdown_extensions:

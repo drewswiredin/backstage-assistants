@@ -1,3 +1,9 @@
+---
+title: MCP servers
+description: >-
+  Connect Backstage AI assistants to external MCP servers with shared credentials, per-user Backstage tokens, or OAuth sign-in.
+---
+
 # MCP servers
 
 ## Add an MCP server

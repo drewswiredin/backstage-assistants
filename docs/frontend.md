@@ -1,3 +1,9 @@
+---
+title: Side panel, chat page, and homepage composer
+description: >-
+  Add an AI side panel to every Backstage page, a full chat page, and a homepage composer. The assistant can read the current page and navigate the portal.
+---
+
 # Chat page, panel, and homepage
 
 The plugin provides three frontend surfaces: a full-page chat experience at `/assistants`, an optional side panel that works alongside any Backstage page, and an optional composer widget for the Backstage home page.
@@ -16,6 +22,8 @@ The main page at `/assistants` includes:
 ## Panel
 
 The side panel adds a floating button in the bottom-right corner of every page (except on `/assistants` itself, and hidden for users without `assistant.use`). Opening it displays a single conversation alongside the current page, pushing the page layout over rather than covering it. Clicking **Open in Assistants** moves that same conversation to the full `/assistants` page.
+
+![AI Assistants side panel open beside the Backstage catalog, explaining a system with a component table and an architecture diagram](images/explain-system.png)
 
 Because the panel wraps the Backstage app layout, it ships as a module for the `app` plugin. Add `assistantsPanelModule` to your app's `features` array to enable it:
 

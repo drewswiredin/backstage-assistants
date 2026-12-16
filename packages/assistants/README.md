@@ -2,11 +2,29 @@
 
 Frontend plugin for [AI Assistants for Backstage](https://github.com/drewswiredin/backstage-assistants).
 
-Provides the `/assistants` chat page, an optional collapsible side panel that works alongside any Backstage page, an optional homepage composer widget, and the in-app admin editor for creating and managing assistants. Requires the companion backend plugin, [`@drewswiredin/backstage-plugin-assistants-backend`](https://www.npmjs.com/package/@drewswiredin/backstage-plugin-assistants-backend).
+AI chat for Backstage that stays beside you as you work. Open the side panel on any page, ask about what you are looking at, and get answers from your software catalog and TechDocs with tables and diagrams. Assistants can also fill in scaffolder forms, run Backstage actions as the signed-in user, and call MCP servers.
+
+[![AI Assistants side panel open beside the Backstage catalog, explaining a system with a component table and an architecture diagram](https://raw.githubusercontent.com/drewswiredin/backstage-assistants/main/docs/images/explain-system.png)](https://github.com/user-attachments/assets/5891c498-5181-42d7-81bb-1af57e4d465c)
+
+**No vector database needed.** The plugin runs on SQLite, Postgres, or MySQL and works with OpenAI, Anthropic, Azure OpenAI, or any OpenAI-compatible endpoint. Those are configured in the required backend plugin, [`@drewswiredin/backstage-plugin-assistants-backend`](https://www.npmjs.com/package/@drewswiredin/backstage-plugin-assistants-backend).
 
 **Documentation:** [drewswiredin.github.io/backstage-assistants](https://drewswiredin.github.io/backstage-assistants/)
 
-[![Explaining a system in the side panel (watch video)](https://raw.githubusercontent.com/drewswiredin/backstage-assistants/main/docs/images/explain-system.png)](https://github.com/user-attachments/assets/5891c498-5181-42d7-81bb-1af57e4d465c)
+## What users get
+
+- **Side panel on every page:** Opens beside the page instead of covering it. Resize it, pin it open while you work, or let it collapse to a strip that shows when a reply is ready. Toggle it with `Ctrl+/` (`⌘/` on macOS).
+- **Page awareness:** Ask "what does this error mean?" and the assistant reads the page you are on. It can also list what your portal offers and take you there.
+- **Rich answers:** Tables, inline Mermaid diagrams with fullscreen pan and zoom, file downloads, image and file attachments, and copy as rich text for Teams or Outlook.
+- **Forms in the conversation:** Scaffolder templates render with their own fields and pickers, so users fill in a form instead of describing values in chat.
+- **Chat page and homepage composer:** A full page at `/assistants` with conversation history, and a homepage widget in four layouts. Conversations move between them and the panel.
+
+[![A scaffolder template form with an owner picker, rendered inside the side panel conversation](https://raw.githubusercontent.com/drewswiredin/backstage-assistants/main/docs/images/create-project.png)](https://github.com/user-attachments/assets/b0d3c659-8f9a-481c-b951-83532c3c0e12)
+
+[![An approval card in the side panel showing the exact template input, with Allow, Always allow, and Deny buttons](https://raw.githubusercontent.com/drewswiredin/backstage-assistants/main/docs/images/approval.png)](https://github.com/user-attachments/assets/b0d3c659-8f9a-481c-b951-83532c3c0e12)
+
+[![Homepage chat composers in Backstage, with the conversation continuing in the side panel](https://raw.githubusercontent.com/drewswiredin/backstage-assistants/main/docs/images/home-panel.png)](https://github.com/user-attachments/assets/15649e1a-a80c-44c1-810e-fbe44fd18478)
+
+Click a screenshot to watch its video.
 
 ## Requirements
 

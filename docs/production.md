@@ -1,3 +1,9 @@
+---
+title: Run in production
+description: >-
+  Run AI Assistants for Backstage with multiple replicas, and handle upgrades, logs, and troubleshooting.
+---
+
 # Run in production
 
 ## Replicas

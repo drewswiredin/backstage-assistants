@@ -3,6 +3,12 @@
 All notable changes to `@drewswiredin/backstage-plugin-assistants`. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Changed
+
+- The README leads with the side panel and shows screenshots of the panel, inline forms, approvals, and homepage composer. The package description, keywords, and homepage link match.
+
 ## 0.29.1 - 2026-12-09
 
 ### Fixed

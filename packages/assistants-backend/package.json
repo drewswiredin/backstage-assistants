@@ -1,7 +1,7 @@
 {
   "name": "@drewswiredin/backstage-plugin-assistants-backend",
   "version": "0.29.0",
-  "description": "Backend plugin for AI Assistants for Backstage: streams chat replies and runs Backstage actions and MCP tools with user permissions.",
+  "description": "Backend for AI Assistants for Backstage: AI chat with OpenAI, Anthropic, Azure, or OpenAI-compatible models, Backstage actions run as the user, and MCP servers. Runs on SQLite, Postgres, or MySQL.",
   "license": "Apache-2.0",
   "publishConfig": {
     "access": "public"
@@ -83,7 +83,13 @@
     "ai",
     "assistant",
     "chatbot",
-    "llm"
+    "llm",
+    "ai-chat",
+    "chat",
+    "mcp",
+    "openai",
+    "anthropic",
+    "azure-openai"
   ],
   "author": "drewswiredin",
   "repository": {
@@ -91,6 +97,6 @@
     "url": "https://github.com/drewswiredin/backstage-assistants.git",
     "directory": "packages/assistants-backend"
   },
-  "homepage": "https://github.com/drewswiredin/backstage-assistants#readme",
+  "homepage": "https://drewswiredin.github.io/backstage-assistants/",
   "bugs": "https://github.com/drewswiredin/backstage-assistants/issues"
 }

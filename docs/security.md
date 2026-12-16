@@ -1,3 +1,9 @@
+---
+title: Security
+description: >-
+  What data the AI Assistants plugin for Backstage sends to model providers and stores, and how it limits prompt injection.
+---
+
 # Security
 
 ## Secret handling and visibility
