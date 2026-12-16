@@ -6,8 +6,6 @@ description: >-
 
 # Semantic search
 
-**This module is an optional add-on.** AI Assistants searches the catalog and TechDocs without it, on SQLite, Postgres, or MySQL. The Postgres, pgvector, and embedding model requirements below apply only to this module.
-
 The semantic search module (`@drewswiredin/backstage-plugin-assistants-backend-module-semantic-search`) builds a hybrid knowledge index for AI Assistants for Backstage. It mirrors every document collected by Backstage search (including TechDocs, the software catalog, and any other search collator such as Confluence or Jira), embeds it into the assistants plugin's Postgres database, and exposes a `search-knowledge` tool that searches by meaning, approximate spelling, and exact keywords:
 
 - `"how do I fix errored-out messages"` matches _Dead-letter handling › Replaying dead-lettered messages_.

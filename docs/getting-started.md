@@ -8,10 +8,10 @@ description: >-
 
 ## Requirements
 
-- **Backstage 1.56 or later** using the new frontend system (`createApp` from `@backstage/frontend-defaults`) and the new backend system (`@backstage/backend-defaults`). Legacy apps built on `@backstage/app-defaults` are not supported.
+- **Backstage 1.56 or later** using the new frontend system (`createApp` from `@backstage/frontend-defaults`) and the new backend system (`@backstage/backend-defaults`).
 - **Node 22.12 or later.**
 - **React 18** and **`react-router-dom` ^6.30.2** in your frontend app (peer dependencies).
-- **Database:** SQLite, Postgres, or MySQL for the backend plugin. No vector database is needed.
+- **Database:** SQLite, Postgres, or MySQL for the backend plugin.
 - **Model provider:** An API key for OpenAI, Anthropic, Azure OpenAI / AI Foundry, an OpenAI-compatible endpoint such as [OpenRouter](https://openrouter.ai), or a custom provider registered by a backend module.
 - **Signals (recommended):** `@backstage/plugin-signals` in the frontend and `@backstage/plugin-signals-backend` in the backend. When installed, the UI receives live working and unread updates over Signals; otherwise, it falls back to polling.
 

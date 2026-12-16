@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- The README states that no vector database is needed and lists the supported model providers. The package description, keywords, and homepage link match.
+- The README lists the supported model providers. The package description, keywords, and homepage link match.
 
 ## 0.29.0 - 2026-11-24
 

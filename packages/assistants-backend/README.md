@@ -12,7 +12,7 @@ Pairs with [`@drewswiredin/backstage-plugin-assistants`](https://www.npmjs.com/p
 
 - Backstage 1.56 or later using the new backend system (`@backstage/backend-defaults`).
 - Node 22.12 or later.
-- SQLite, Postgres, or MySQL for the plugin database. No vector database or Postgres extensions are needed.
+- SQLite, Postgres, or MySQL for the plugin database.
 - A model from OpenAI, Anthropic, Azure OpenAI, or any OpenAI-compatible endpoint.
 - Recommended: `@backstage/plugin-signals-backend` for real-time working and unread status updates instead of polling.
 

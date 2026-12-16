@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- The README states that the module is an optional add-on and that its Postgres and pgvector requirements do not apply to the core plugin.
+- The package description, keywords, and homepage link match the docs site.
 
 ## 0.3.3 - 2026-11-13
 

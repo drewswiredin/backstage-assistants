@@ -2,15 +2,13 @@ site_name: AI Assistants for Backstage
 site_url: https://drewswiredin.github.io/backstage-assistants/
 site_description: >-
   Open-source AI chat for Backstage in a side panel on every page. Answers from
-  your catalog and TechDocs, scaffolder forms in chat, and MCP tools. No vector
-  database needed.
+  your catalog and TechDocs, scaffolder forms in chat, and MCP tools.
 repo_url: https://github.com/drewswiredin/backstage-assistants
 edit_uri: edit/main/docs/
 nav:
   - Overview: index.md
   - Getting started: getting-started.md
   - Chat page, panel, and homepage: frontend.md
-  - FAQ: faq.md
   - Configure:
       - Model providers: providers.md
       - Actions and tools: tools.md

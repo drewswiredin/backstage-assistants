@@ -10,10 +10,6 @@ AI chat for Backstage that stays beside you as you work. Open the side panel on 
 
 **Documentation:** [drewswiredin.github.io/backstage-assistants](https://drewswiredin.github.io/backstage-assistants/)
 
-**No vector database needed.** The plugin runs on SQLite, Postgres, or MySQL and works with OpenAI, Anthropic, Azure OpenAI, or any OpenAI-compatible endpoint. Postgres with pgvector is only for the optional [semantic search module](docs/semantic-search.md).
-
-> **Compatibility:** Requires Backstage 1.56 or later using the new frontend system (`createApp` from `@backstage/frontend-defaults`) and Node 22.12 or later. Legacy apps built on `@backstage/app-defaults` are not supported.
-
 ## See it in action
 
 ### Ask from any page
@@ -42,10 +38,10 @@ https://github.com/user-attachments/assets/15649e1a-a80c-44c1-810e-fbe44fd18478
 
 ## Features
 
-- **[Side panel](docs/frontend.md#panel) on every page:** Opens beside the page instead of covering it. Resize it, pin it open while you work, or let it collapse to a strip that shows when a reply is ready. Toggle it with `Ctrl+/` (`⌘/` on macOS).
+- **[Side panel](docs/frontend.md#panel) on every page:** Opens beside the page you are on. Resize it, pin it open while you work, or let it collapse to a strip that shows when a reply is ready. Toggle it with `Ctrl+/` (`⌘/` on macOS).
 - **Page awareness:** Ask "what does this error mean?" and the assistant reads the page you are on. It can also list what your portal offers and take you there.
 - **Rich answers:** Tables, inline Mermaid diagrams with fullscreen pan and zoom, file downloads, image and file attachments, and copy as rich text for Teams or Outlook.
-- **Forms in the conversation:** Scaffolder templates render with their own fields and pickers, so users fill in a form instead of describing values in chat.
+- **Forms in the conversation:** Scaffolder templates render with their own fields, including owner and entity pickers.
 - **Chat page and [homepage composer](docs/frontend.md#homepage):** A full page at `/assistants` with conversation history, and a homepage widget in four layouts. Conversations move between them and the panel.
 - **Catalog and TechDocs search:** Built-in tools search and read both through your existing Backstage search. The optional [semantic search module](docs/semantic-search.md) adds search by meaning.
 - **Actions as the signed-in user:** [Backstage actions](docs/tools.md) run with the caller's own credentials and permissions, and an [approval gate](docs/approvals.md) can require confirmation first.
@@ -53,6 +49,13 @@ https://github.com/user-attachments/assets/15649e1a-a80c-44c1-810e-fbe44fd18478
 - **Any provider:** OpenAI, Anthropic, Azure OpenAI, OpenAI-compatible [endpoints](docs/providers.md) such as OpenRouter, LiteLLM, or Ollama, and custom provider modules.
 - **Extensible:** Other Backstage plugins can register [client tools](docs/client-tools.md) that run in the browser with the user's session.
 - **Multiple assistants:** Start with the default assistant, then add others with their own prompts, tools, models, and access from the UI.
+
+## Requirements
+
+- Backstage 1.56 or later on the new frontend system (`createApp` from `@backstage/frontend-defaults`)
+- Node 22.12 or later
+- SQLite, Postgres, or MySQL
+- A model from OpenAI, Anthropic, Azure OpenAI, or any OpenAI-compatible endpoint
 
 ## Quick start
 
@@ -106,7 +109,7 @@ backend:
       - assistants
 ```
 
-Start Backstage and navigate to `/assistants` to try the default seeded assistant. Press `Ctrl+/` (`⌘/` on macOS) on any page to open the side panel. To add the homepage composer, see [Chat page, panel, and homepage](docs/frontend.md). For a full setup walkthrough, see [Getting started](docs/getting-started.md), and for common questions, the [FAQ](docs/faq.md).
+Start Backstage and navigate to `/assistants` to try the default seeded assistant. Press `Ctrl+/` (`⌘/` on macOS) on any page to open the side panel. To add the homepage composer, see [Chat page, panel, and homepage](docs/frontend.md). For a full setup walkthrough, see [Getting started](docs/getting-started.md).
 
 ## Packages
 
