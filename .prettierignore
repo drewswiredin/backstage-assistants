@@ -10,3 +10,4 @@ packages/*/dist
 packages/*/dist-dynamic
 **/schema/openapi/generated/**
 yarn.lock
+overrides
