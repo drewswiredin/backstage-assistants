@@ -1,6 +1,6 @@
 {
   "name": "@drewswiredin/backstage-plugin-assistants-backend",
-  "version": "0.29.0",
+  "version": "0.29.1",
   "description": "Backend for AI Assistants for Backstage: AI chat with OpenAI, Anthropic, Azure, or OpenAI-compatible models, Backstage actions run as the user, and MCP servers. Runs on SQLite, Postgres, or MySQL.",
   "license": "Apache-2.0",
   "publishConfig": {
