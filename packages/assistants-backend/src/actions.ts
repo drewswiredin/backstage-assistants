@@ -37,10 +37,15 @@ import {
   ActionsServiceAction,
 } from '@backstage/backend-plugin-api/alpha';
 import { SearchResultSet } from '@backstage/plugin-search-common';
-import { InputError, isError, type ResponseError } from '@backstage/errors';
+import { isError, NotFoundError, type ResponseError } from '@backstage/errors';
 import { tool, jsonSchema, type Tool } from 'ai';
 import { parse } from 'node-html-parser';
 import TurndownService from 'turndown';
+import {
+  fetchTechDocsPage,
+  parseTechDocsLocation,
+  upstreamError,
+} from './techDocs';
 import { truncateToolResult } from './truncateToolResult';
 
 /**
@@ -129,14 +134,11 @@ DO NOT try to filter on kinds in the query string, always use the "kinds" parame
           Authorization: `Bearer ${token}`,
         },
       });
-      const body = await response.text();
       if (!response.ok) {
-        throw new Error(
-          `Catalog search failed (${response.status} ${response.statusText}): ${body}`,
-        );
+        throw await upstreamError('Catalog search failed', response);
       }
 
-      return { output: { response: body } };
+      return { output: { response: await response.text() } };
     },
   });
 }
@@ -222,11 +224,7 @@ function registerSearchTechDocsAction({
       // Surface the real upstream error (e.g. "Missing index for techdocs")
       // instead of blindly reading `.results` and throwing a generic TypeError.
       if (!response.ok) {
-        throw new Error(
-          `TechDocs search failed (${response.status} ${
-            response.statusText
-          }): ${await response.text()}`,
-        );
+        throw await upstreamError('TechDocs search failed', response);
       }
       const payload = (await response.json()) as SearchResultSet;
 
@@ -242,24 +240,6 @@ function registerSearchTechDocsAction({
       };
     },
   });
-}
-
-/**
- * A model-supplied TechDocs location as a path under the TechDocs `static`
- * root: absolute, no query or fragment, and no `..` segment — so the model can
- * only ever read a documentation page, never a URL of its own choosing.
- * Throws {@link InputError} otherwise.
- */
-export function techDocsLocationPath(location: string): string {
-  if (!/^\/[^?#]*$/.test(location)) {
-    throw new InputError(
-      `location must be an absolute path without query or fragment; got '${location}'`,
-    );
-  }
-  if (location.split('/').some(segment => segment === '..')) {
-    throw new InputError(`location must not contain '..' segments`);
-  }
-  return location;
 }
 
 /**
@@ -295,38 +275,27 @@ The response will be formatted as Markdown.`,
       output: z => z.object({ content: z.string() }),
     },
     action: async ({ input, credentials }) => {
-      const location = techDocsLocationPath(input.location);
-      const base = await discovery.getBaseUrl('techdocs');
-      const pageUrl = `${base}/static${encodeURI(location)}`;
-
+      const page = parseTechDocsLocation(input.location);
       const { token } = await auth.getPluginRequestToken({
         onBehalfOf: credentials,
         targetPluginId: 'techdocs',
       });
-      const response = await fetch(
-        `${pageUrl.endsWith('/') ? pageUrl : `${pageUrl}/`}index.html`,
-        {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-        },
+      const html = await fetchTechDocsPage(
+        await discovery.getBaseUrl('techdocs'),
+        page,
+        token,
       );
-      if (!response.ok) {
-        throw new Error(
-          `Failed to read TechDocs page (${response.status} ${
-            response.statusText
-          }): ${await response.text()}`,
+
+      const container = parse(html).querySelector('.md-content');
+      if (!container) {
+        throw new NotFoundError(
+          `The TechDocs page at '${input.location}' has no readable content`,
         );
       }
-      const html = await response.text();
-
-      const root = parse(html);
-      const container = root.querySelector('.md-content');
-      if (!container) {
-        throw new Error('Failed to parse TechDocs page');
-      }
+      // Page chrome, not documentation: edit buttons and heading permalinks.
+      container
+        .querySelectorAll('script, style, .md-content__button, .headerlink')
+        .forEach(element => element.remove());
 
       return {
         output: { content: turndownService.turndown(container.outerHTML) },

@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The README lists the supported model providers. The package description, keywords, and homepage link match.
 
+### Fixed
+
+- `read-techdocs` builds an entity's docs when they aren't built yet, as opening them in the browser does, and then reads the page. A build that takes over 30 seconds returns an error asking to try again.
+- `read-techdocs` accepts search result locations that point at a section (`/docs/.../page/#section`) and locations that end in an `.html` file.
+- `read-techdocs`, `search-techdocs`, and `search-catalog` report failures as typed Backstage errors. MCP clients that call them through `@backstage/plugin-mcp-actions-backend` get the reason instead of an internal error (HTTP 500, `-32603`).
+- `read-techdocs` leaves out edit buttons and heading permalinks.
+
 ## 0.29.0 - 2026-11-24
 
 ### Added

@@ -1,11 +1,7 @@
 import { InputError, ResponseError } from '@backstage/errors';
 import type { BackstageCredentials } from '@backstage/backend-plugin-api';
 import type { ActionsService } from '@backstage/backend-plugin-api/alpha';
-import {
-  actionsToTools,
-  describeActionError,
-  techDocsLocationPath,
-} from './actions';
+import { actionsToTools, describeActionError } from './actions';
 
 async function responseError(status: number, statusText: string, body: object) {
   return ResponseError.fromResponse({
@@ -108,33 +104,5 @@ describe('action errors', () => {
     const result = (await invokeFailing(error, 500)) as { message: string };
     expect(result.message.length).toBeLessThan(700);
     expect(result.message.startsWith('Request failed with 500')).toBe(true);
-  });
-});
-
-describe('techDocsLocationPath', () => {
-  it('accepts an absolute documentation path', () => {
-    expect(techDocsLocationPath('/docs/default/component/my-service/')).toBe(
-      '/docs/default/component/my-service/',
-    );
-    expect(techDocsLocationPath('/docs/default/component/my-service/api')).toBe(
-      '/docs/default/component/my-service/api',
-    );
-  });
-
-  it('rejects a relative path, a full URL, and a query or fragment', () => {
-    expect(() => techDocsLocationPath('docs/default')).toThrow(InputError);
-    expect(() => techDocsLocationPath('http://evil.local/x')).toThrow(
-      InputError,
-    );
-    expect(() => techDocsLocationPath('/docs/a?x=1')).toThrow(InputError);
-    expect(() => techDocsLocationPath('/docs/a#frag')).toThrow(InputError);
-    expect(() => techDocsLocationPath('')).toThrow(InputError);
-  });
-
-  it('rejects parent-directory segments', () => {
-    expect(() => techDocsLocationPath('/docs/../../api/catalog')).toThrow(
-      /'\.\.'/,
-    );
-    expect(() => techDocsLocationPath('/..')).toThrow(InputError);
   });
 });
